@@ -1,6 +1,6 @@
-# My Little Company
+# SPEX (Spec Expert)
 
-An AI-powered solo development studio. A single developer operates like a full team by orchestrating multiple AI agents, each assigned a specific role in the software development lifecycle.
+An AI-powered spec review and collaboration tool. Analyze spec documents through specialized AI roles that provide structured feedback from planning, development, and design perspectives.
 
 English | [한국어](./README.ko.md)
 
@@ -8,25 +8,27 @@ English | [한국어](./README.ko.md)
 
 ## Overview
 
-My Little Company (mlc) accepts a project idea and runs it through a structured role-based pipeline:
+SPEX takes a spec document and runs it through a configurable role-based pipeline:
 
 ```
-Idea  ->  PM  ->  Architect  ->  Developer  ->  Reviewer
+Spec Document  ->  SpecReviewer / DevChecklist / DesignAdvisor / CodeImpactAnalyzer
 ```
 
-Each role is backed by an LLM and produces structured artifacts that become the input for the next role. The user acts as the decision-maker at every stage, reviewing diffs and approving changes before they are written to disk.
+Each role is backed by an LLM and produces structured artifacts (markdown reports, JSON checklists). The user reviews diffs and approves changes before they are written to disk.
 
 ---
 
 ## Features
 
-- **Role-based pipeline** - PM, Architect, Developer, and Reviewer each produce structured documents and code
-- **Per-role LLM assignment** - assign a different model and provider to each role via YAML config
-- **Provider-agnostic LLM routing** - plug in OpenAI, Anthropic, Ollama, or any custom provider
-- **Real-time chat view** - watch AI roles communicate in a conversation-style terminal UI with live token streaming
+- **Role-based pipeline** - Specialized AI roles analyze specs from different perspectives
+- **4 built-in roles** - Spec Reviewer, Dev Checklist, Design Advisor, Code Impact Analyzer
+- **Per-role LLM assignment** - assign a different model and provider to each pipeline step via YAML config
+- **Provider-agnostic LLM routing** - plug in OpenAI, Anthropic, Ollama, Gemini, or any custom provider
+- **Real-time streaming UI** - watch AI roles produce output with live token streaming in the terminal
 - **CEO interruption** - press `i` at any time to inject instructions mid-stream or between role transitions
 - **Safe file operations** - diff preview before every write; sensitive files are never touched
 - **Git integration** - automatically creates a branch before applying changes and commits the result
+- **Web dashboard** - browser-based UI for visualizing workflow and reviewing outputs
 - **Fully local-capable** - works entirely offline with a local Ollama model
 
 ---
@@ -36,7 +38,7 @@ Each role is backed by an LLM and produces structured artifacts that become the 
 ```
 packages/
   core/       Core library: orchestration, roles, LLM routing, file system
-  cli/        Command-line interface (mlc)
+  cli/        Command-line interface (spex)
 ```
 
 ### Core modules
@@ -47,9 +49,19 @@ packages/
 | `LLMRouter` | Routes requests to any registered LLM provider |
 | `RoleEngine` | Base class for all AI roles; handles prompt construction and streaming |
 | `ContextManager` | Persists workflow state and assembles context for each role |
+| `SourceLoader` | Loads source code files for code impact analysis |
 | `FileSystemAdapter` | Prepares diffs, applies file changes, enforces safety rules |
 | `GitAdapter` | Creates branches and commits before applying changes |
 | `EventBus` | Typed event system used by all modules to emit observable events |
+
+### AI Roles
+
+| Role | Target User | Output |
+|---|---|---|
+| `spec-reviewer` | Planner | Spec review report + TODO checklist |
+| `dev-checklist` | Developer | Development task breakdown with implementation guides |
+| `design-advisor` | Designer | Design guidance with wireframes and component specs |
+| `code-impact-analyzer` | Developer | Impact analysis of spec changes on existing codebase |
 
 ### LLM Provider model
 
@@ -85,95 +97,59 @@ npm run build
 npm link --workspaces
 ```
 
-The `mlc` command is now available globally.
+The `spex` command is now available globally.
 
 ---
 
 ## Configuration
 
-mlc uses a YAML configuration file. On `mlc init`, a ready-to-edit `mlc.config.yaml` is created in the project root. A full annotated template is also available at `mlc.config.example.yaml`.
+spex uses a YAML configuration file. On `spex init`, a ready-to-edit `spex.config.yaml` is created in the project root. A full annotated template is also available at `spex.config.example.yaml`.
 
 ### Config file search order
 
-mlc looks for configuration in the following order and uses the first file it finds:
+spex looks for configuration in the following order and uses the first file it finds:
 
-1. `<project>/mlc.config.yaml`
-2. `<project>/mlc.config.yml`
-3. `<project>/mlc.config.json`
-4. `~/.mlc/config.yaml`
-5. `~/.mlc/config.json`
+1. `<project>/spex.config.yaml`
+2. `<project>/spex.config.yml`
+3. `<project>/spex.config.json`
+4. `~/.spex/config.yaml`
+5. `~/.spex/config.json`
 6. Environment variable auto-detection (fallback)
 
 ### Full YAML reference
 
 ```yaml
-# mlc.config.yaml
+# spex.config.yaml
 
 llm:
-  # Used when a role does not specify its own provider.
+  # Used when a pipeline step does not specify its own provider.
   defaultProvider: anthropic
 
-  # Named provider definitions. Keys are referenced in the roles section.
+  # Named provider definitions.
   providers:
     anthropic:
       type: anthropic
       apiKey: ${ANTHROPIC_API_KEY}       # environment variable interpolation
       defaultModel: claude-sonnet-4-6
 
-    claude-haiku:
-      type: anthropic
-      apiKey: ${ANTHROPIC_API_KEY}
-      defaultModel: claude-haiku-4-5-20251001
-
     openai:
       type: openai
       apiKey: ${OPENAI_API_KEY}
       defaultModel: gpt-4o
-
-    openai-mini:
-      type: openai
-      apiKey: ${OPENAI_API_KEY}
-      defaultModel: gpt-4o-mini
 
     ollama:
       type: ollama
       baseUrl: http://localhost:11434
       defaultModel: llama3
 
-    ollama-code:
-      type: ollama
-      baseUrl: http://localhost:11434
-      defaultModel: codellama
-
-# Per-role LLM assignment and generation parameters.
-# provider    : key from the providers map above
-# model       : overrides the provider's defaultModel
-# temperature : 0.0 (precise) to 2.0 (creative)
-# maxTokens   : maximum response length
-roles:
-  pm:
+# Pipeline configuration.
+# Available roles: spec-reviewer, dev-checklist, design-advisor, code-impact-analyzer
+pipeline:
+  - role: spec-reviewer
     provider: anthropic
     model: claude-sonnet-4-6
-    temperature: 0.8        # creative requirement writing
-    maxTokens: 4096
-
-  architect:
-    provider: openai
-    model: gpt-4o
-    temperature: 0.3        # precise system design
+    temperature: 0.7
     maxTokens: 8192
-
-  developer:
-    provider: ollama-code
-    model: codellama
-    temperature: 0.1        # accurate code generation
-    maxTokens: 8192
-
-  reviewer:
-    provider: anthropic
-    model: claude-sonnet-4-6
-    temperature: 0.5
-    maxTokens: 4096
 
 # true = never write files, show diffs only
 safeMode: false
@@ -194,7 +170,6 @@ safeMode: false
 |---|---|
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `OPENAI_API_KEY` | OpenAI API key |
-| `MLC_DEFAULT_PROVIDER` | Override the default provider at runtime |
 
 API keys in the YAML file support `${VAR_NAME}` interpolation so secrets stay out of version control.
 
@@ -202,9 +177,9 @@ API keys in the YAML file support `${VAR_NAME}` interpolation so secrets stay ou
 
 | Range | Recommended for |
 |---|---|
-| 0.0 – 0.3 | Code generation, architecture design |
-| 0.4 – 0.6 | Code review, analysis |
-| 0.7 – 1.0 | Requirements writing, creative planning |
+| 0.0 – 0.3 | Precise, consistent output |
+| 0.4 – 0.7 | Balanced output |
+| 0.8 – 1.2 | Creative, diverse output |
 
 ---
 
@@ -213,11 +188,11 @@ API keys in the YAML file support `${VAR_NAME}` interpolation so secrets stay ou
 ### Initialize a project
 
 ```bash
-mlc init my-app
+spex init my-app
 cd my-app
 ```
 
-This creates the project directory, a `mlc.config.yaml` with all providers pre-configured, and a `.mlc/` state directory.
+This creates the project directory, a `spex.config.yaml` with all providers pre-configured, and a `.spex/` state directory. You will be prompted to select your role (planner, developer, or designer).
 
 ### Set API keys
 
@@ -227,48 +202,41 @@ export OPENAI_API_KEY=sk-...
 # Ollama requires no key; just have it running locally
 ```
 
-### Generate a plan
+### Analyze a spec document
 
-Runs the PM and Architect roles to produce `docs/PRD.md`, `docs/architecture.md`, and `.mlc/tasks.json`.
-
-```bash
-mlc plan "A todo app where users can organize tasks by project and deadline"
-```
-
-The terminal shows a live conversation view as each AI role produces its output. Review the diffs and confirm before files are written.
-
-### Implement tasks
+Runs the configured pipeline roles to produce review reports and checklists.
 
 ```bash
-# Run the next pending task
-mlc run
-
-# Run a specific task by ID
-mlc run task-001
-
-# Run all pending tasks in sequence
-mlc run --all
+spex plan --file docs/spec.md
 ```
 
-### Review the code
+You can also pass an idea directly:
 
 ```bash
-mlc review
+spex plan "A todo app where users can organize tasks by project and deadline"
 ```
 
-Produces `docs/review.md` with findings categorized by severity.
+The terminal shows a live streaming view as each AI role produces its output. Review the diffs and confirm before files are written.
 
 ### Check project status
 
 ```bash
-mlc status
+spex status
 ```
 
 ### Verify available LLM providers
 
 ```bash
-mlc providers
+spex providers
 ```
+
+### Start web dashboard
+
+```bash
+spex dashboard
+```
+
+Opens a browser-based UI for visualizing workflow and reviewing outputs. Use `-p <port>` to specify a custom port.
 
 ---
 
@@ -281,15 +249,15 @@ You can intervene at any point while roles are running.
 Press `i` while an AI role is streaming its response. The current response stops, and you are prompted to enter instructions:
 
 ```
-  Developer  claude-sonnet-4-6
+  SpecReviewer  claude-sonnet-4-6
  --------------------------------
- | Implementing the TodoList...
+ | Analyzing the spec document...
         < press i >
 
   CEO intervention
  --------------------------------
-  > Use TypeScript strict mode.
-  > Keep all components functional.
+  > Focus on edge cases for payment flow.
+  > Check accessibility requirements.
   >         < empty line to finish >
 ```
 
@@ -297,10 +265,10 @@ Your note is saved and injected into the next role's context as a **CEO directiv
 
 ### Checkpoint between roles
 
-Before each role transition, mlc pauses and waits for input:
+Before each role transition, spex pauses and waits for input:
 
 ```
-  PM complete  ->  Architect about to start
+  SpecReviewer complete  ->  DevChecklist about to start
   Enter = continue   i = add note   q = abort
 ```
 
@@ -310,16 +278,7 @@ Before each role transition, mlc pauses and waits for input:
 | `i` | Enter a note, then continue |
 | `q` | Abort the pipeline |
 
-CEO notes are stored in `.mlc/ceo-notes.json` and automatically included in every subsequent role's context.
-
-### Disable interruption
-
-To run non-interactively (for CI or scripts), use `--no-interactive`:
-
-```bash
-mlc plan "idea" --apply --no-interactive
-mlc run --all --apply --no-interactive
-```
+CEO notes are stored in `.spex/ceo-notes.json` and automatically included in every subsequent role's context.
 
 ---
 
@@ -327,20 +286,18 @@ mlc run --all --apply --no-interactive
 
 | Command | Description |
 |---|---|
-| `mlc init <project-name>` | Initialize a new project |
-| `mlc plan [idea]` | Run PM and Architect roles |
-| `mlc run [task-id]` | Run Developer role for one task |
-| `mlc run --all` | Run Developer role for all pending tasks |
-| `mlc review` | Run Reviewer role |
-| `mlc status` | Show current workflow state and task list |
-| `mlc providers` | List registered and available LLM providers |
+| `spex init <project-name>` | Initialize a new project with role selection |
+| `spex plan [idea]` | Run the configured pipeline on a spec document |
+| `spex status` | Show current project state and pipeline progress |
+| `spex providers` | List registered and available LLM providers |
+| `spex dashboard` | Start web dashboard server |
 
 ### Common flags
 
 | Flag | Description |
 |---|---|
+| `--file <path>` | Specify spec document path(s) to analyze |
 | `--apply` | Apply file changes without interactive confirmation |
-| `--no-interactive` | Disable CEO interruption prompts (for CI) |
 
 ---
 
@@ -398,7 +355,7 @@ class MyProvider implements ILLMProvider {
 router.register('my-provider', new MyProvider());
 ```
 
-Then reference it in `mlc.config.yaml`:
+Then reference it in `spex.config.yaml`:
 
 ```yaml
 llm:
@@ -406,10 +363,10 @@ llm:
     my-provider:
       type: custom
 
-roles:
-  developer:
+pipeline:
+  - role: spec-reviewer
     provider: my-provider
-    temperature: 0.2
+    temperature: 0.7
 ```
 
 ### Subscribe to the event stream
@@ -432,16 +389,6 @@ bus.subscribe((event) => {
 ```
 
 Pass the bus to `createLLMRouterFromConfig` and `Orchestrator` to wire everything together.
-
----
-
-## Roadmap
-
-- Web dashboard with workflow visualization and diff viewer
-- Parallel task execution for independent tasks
-- Role prompt customization via config
-- Staged changes: accumulate diffs across steps before a single apply
-- Plugin system for custom roles
 
 ---
 

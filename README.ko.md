@@ -1,6 +1,6 @@
-    # My Little Company
+# SPEX (Spec Expert)
 
-AI 기반 1인 개발 스튜디오. 혼자 일하는 개발자가 여러 AI 에이전트에게 역할을 맡겨 실제 팀처럼 소프트웨어를 만들 수 있는 시스템입니다.
+AI 기반 기획서 리뷰 및 협업 도구. 기획서를 전문 AI 역할에 맡겨 기획, 개발, 디자인 관점에서 구조화된 피드백을 받을 수 있습니다.
 
 [English](./README.md) | 한국어
 
@@ -8,25 +8,27 @@ AI 기반 1인 개발 스튜디오. 혼자 일하는 개발자가 여러 AI 에�
 
 ## 개요
 
-My Little Company(mlc)는 프로젝트 아이디어를 입력받아 역할 기반 파이프라인으로 처리합니다.
+SPEX는 기획서를 입력받아 설정 가능한 역할 기반 파이프라인으로 분석합니다.
 
 ```
-아이디어  ->  기획자(PM)  ->  아키텍트  ->  개발자  ->  리뷰어
+기획서  ->  SpecReviewer / DevChecklist / DesignAdvisor / CodeImpactAnalyzer
 ```
 
-각 역할은 LLM이 수행하며, 이전 역할의 결과물을 입력으로 받아 다음 역할에 넘길 구조화된 산출물을 만듭니다. 사용자는 매 단계마다 diff를 검토하고 파일 적용 여부를 직접 결정합니다.
+각 역할은 LLM이 수행하며, 구조화된 산출물(마크다운 리포트, JSON 체크리스트)을 생성합니다. 사용자는 매 단계마다 diff를 검토하고 파일 적용 여부를 직접 결정합니다.
 
 ---
 
 ## 주요 기능
 
-- **역할 기반 파이프라인** - 기획자, 아키텍트, 개발자, 리뷰어 각각이 구조화된 문서와 코드를 생성
-- **역할별 LLM 지정** - YAML 설정으로 각 역할에 다른 모델과 프로바이더를 할당
-- **프로바이더 독립적 LLM 라우팅** - OpenAI, Anthropic, Ollama, 직접 구현한 프로바이더 모두 지원
-- **실시간 채팅 뷰** - 각 AI 역할이 대화하는 모습을 카카오톡 스타일 버블로 터미널에서 확인
+- **역할 기반 파이프라인** - 전문 AI 역할이 기획서를 다양한 관점에서 분석
+- **4가지 내장 역할** - 기획서 리뷰어, 개발 체크리스트, 디자인 어드바이저, 코드 영향도 분석기
+- **역할별 LLM 지정** - YAML 설정으로 각 파이프라인 단계에 다른 모델과 프로바이더를 할당
+- **프로바이더 독립적 LLM 라우팅** - OpenAI, Anthropic, Ollama, Gemini, 직접 구현한 프로바이더 모두 지원
+- **실시간 스트리밍 UI** - 각 AI 역할이 출력을 생성하는 모습을 터미널에서 실시간 확인
 - **CEO 개입** - 스트리밍 중 또는 역할 전환 시 `i` 키로 언제든지 지시사항 주입
 - **안전한 파일 처리** - 모든 쓰기 전에 diff 미리보기, 민감 파일은 절대 수정하지 않음
 - **Git 연동** - 변경사항 적용 전 자동으로 새 브랜치를 만들고 커밋
+- **웹 대시보드** - 브라우저 기반 UI로 워크플로우 시각화 및 결과 검토
 - **완전 로컬 지원** - Ollama 로컬 모델만으로 인터넷 없이 동작
 
 ---
@@ -36,7 +38,7 @@ My Little Company(mlc)는 프로젝트 아이디어를 입력받아 역할 기�
 ```
 packages/
   core/       핵심 라이브러리: 오케스트레이션, 역할, LLM 라우팅, 파일 시스템
-  cli/        커맨드라인 인터페이스 (mlc)
+  cli/        커맨드라인 인터페이스 (spex)
 ```
 
 ### 핵심 모듈
@@ -47,9 +49,19 @@ packages/
 | `LLMRouter` | 등록된 LLM 프로바이더로 요청 라우팅 |
 | `RoleEngine` | 모든 AI 역할의 기반 클래스. 프롬프트 구성과 스트리밍 처리 |
 | `ContextManager` | 워크플로우 상태를 영속화하고 각 역할에 필요한 컨텍스트 조합 |
+| `SourceLoader` | 코드 영향도 분석을 위한 소스 코드 로딩 |
 | `FileSystemAdapter` | diff 생성, 파일 변경 적용, 민감 파일 차단 |
 | `GitAdapter` | 변경 적용 전 브랜치 생성 및 커밋 |
 | `EventBus` | 타입 안전 이벤트 시스템. 모든 LLM 호출과 파일 작업을 관찰 가능하게 만듦 |
+
+### AI 역할
+
+| 역할 | 대상 사용자 | 산출물 |
+|---|---|---|
+| `spec-reviewer` | 기획자 | 기획서 리뷰 리포트 + TODO 체크리스트 |
+| `dev-checklist` | 개발자 | 개발 태스크 분해 및 구현 가이드 |
+| `design-advisor` | 디자이너 | 디자인 가이드 (와이어프레임, 컴포넌트 스펙) |
+| `code-impact-analyzer` | 개발자 | 기존 코드베이스에 대한 기획 변경 영향도 분석 |
 
 ### LLM 프로바이더 모델
 
@@ -85,95 +97,59 @@ npm run build
 npm link --workspaces
 ```
 
-설치 후 `mlc` 명령어를 전역에서 사용할 수 있습니다.
+설치 후 `spex` 명령어를 전역에서 사용할 수 있습니다.
 
 ---
 
 ## 설정
 
-mlc는 YAML 설정 파일을 사용합니다. `mlc init` 실행 시 프로젝트 루트에 편집 가능한 `mlc.config.yaml`이 자동 생성됩니다. 전체 주석이 달린 템플릿은 `mlc.config.example.yaml`을 참고하세요.
+spex는 YAML 설정 파일을 사용합니다. `spex init` 실행 시 프로젝트 루트에 편집 가능한 `spex.config.yaml`이 자동 생성됩니다. 전체 주석이 달린 템플릿은 `spex.config.example.yaml`을 참고하세요.
 
 ### 설정 파일 탐색 순서
 
 아래 순서로 파일을 찾아 처음 발견된 것을 사용합니다.
 
-1. `<프로젝트>/mlc.config.yaml`
-2. `<프로젝트>/mlc.config.yml`
-3. `<프로젝트>/mlc.config.json`
-4. `~/.mlc/config.yaml`
-5. `~/.mlc/config.json`
+1. `<프로젝트>/spex.config.yaml`
+2. `<프로젝트>/spex.config.yml`
+3. `<프로젝트>/spex.config.json`
+4. `~/.spex/config.yaml`
+5. `~/.spex/config.json`
 6. 환경변수 자동 감지 (최종 폴백)
 
 ### YAML 전체 레퍼런스
 
 ```yaml
-# mlc.config.yaml
+# spex.config.yaml
 
 llm:
-  # 역할에서 provider를 지정하지 않으면 이 프로바이더를 사용합니다.
+  # 파이프라인 단계에서 provider를 지정하지 않으면 이 프로바이더를 사용합니다.
   defaultProvider: anthropic
 
-  # 이름을 붙인 프로바이더 정의. 키는 roles 섹션에서 참조합니다.
+  # 이름을 붙인 프로바이더 정의.
   providers:
     anthropic:
       type: anthropic
       apiKey: ${ANTHROPIC_API_KEY}       # 환경변수 자동 보간
       defaultModel: claude-sonnet-4-6
 
-    claude-haiku:
-      type: anthropic
-      apiKey: ${ANTHROPIC_API_KEY}
-      defaultModel: claude-haiku-4-5-20251001
-
     openai:
       type: openai
       apiKey: ${OPENAI_API_KEY}
       defaultModel: gpt-4o
-
-    openai-mini:
-      type: openai
-      apiKey: ${OPENAI_API_KEY}
-      defaultModel: gpt-4o-mini
 
     ollama:
       type: ollama
       baseUrl: http://localhost:11434
       defaultModel: llama3
 
-    ollama-code:
-      type: ollama
-      baseUrl: http://localhost:11434
-      defaultModel: codellama
-
-# 역할별 LLM 할당 및 생성 파라미터
-# provider    : 위 providers 맵의 키
-# model       : 프로바이더 기본 모델 오버라이드
-# temperature : 0.0(정확) ~ 2.0(창의적)
-# maxTokens   : 최대 응답 길이
-roles:
-  pm:
+# 파이프라인 설정
+# 사용 가능한 역할: spec-reviewer, dev-checklist, design-advisor, code-impact-analyzer
+pipeline:
+  - role: spec-reviewer
     provider: anthropic
     model: claude-sonnet-4-6
-    temperature: 0.8        # 창의적인 요구사항 작성
-    maxTokens: 4096
-
-  architect:
-    provider: openai
-    model: gpt-4o
-    temperature: 0.3        # 정밀한 시스템 설계
+    temperature: 0.7
     maxTokens: 8192
-
-  developer:
-    provider: ollama-code
-    model: codellama
-    temperature: 0.1        # 코드는 정확성 최우선
-    maxTokens: 8192
-
-  reviewer:
-    provider: anthropic
-    model: claude-sonnet-4-6
-    temperature: 0.5
-    maxTokens: 4096
 
 # true로 설정하면 파일을 실제로 쓰지 않습니다 (diff 미리보기만)
 safeMode: false
@@ -194,7 +170,6 @@ safeMode: false
 |---|---|
 | `ANTHROPIC_API_KEY` | Anthropic API 키 |
 | `OPENAI_API_KEY` | OpenAI API 키 |
-| `MLC_DEFAULT_PROVIDER` | 런타임 기본 프로바이더 재정의 |
 
 YAML 파일 내 API 키는 `${VAR_NAME}` 형식으로 환경변수를 참조하므로 시크릿을 버전 관리에 포함시키지 않아도 됩니다.
 
@@ -202,9 +177,9 @@ YAML 파일 내 API 키는 `${VAR_NAME}` 형식으로 환경변수를 참조하�
 
 | 범위 | 권장 용도 |
 |---|---|
-| 0.0 – 0.3 | 코드 생성, 아키텍처 설계 |
-| 0.4 – 0.6 | 코드 리뷰, 분석 |
-| 0.7 – 1.0 | 요구사항 작성, 창의적 기획 |
+| 0.0 – 0.3 | 정확하고 일관된 출력 |
+| 0.4 – 0.7 | 균형 잡힌 출력 |
+| 0.8 – 1.2 | 창의적이고 다양한 출력 |
 
 ---
 
@@ -213,11 +188,11 @@ YAML 파일 내 API 키는 `${VAR_NAME}` 형식으로 환경변수를 참조하�
 ### 프로젝트 초기화
 
 ```bash
-mlc init my-app
+spex init my-app
 cd my-app
 ```
 
-프로젝트 디렉터리, 모든 프로바이더가 미리 설정된 `mlc.config.yaml`, `.mlc/` 상태 디렉터리가 생성됩니다.
+프로젝트 디렉터리, 모든 프로바이더가 미리 설정된 `spex.config.yaml`, `.spex/` 상태 디렉터리가 생성됩니다. 사용자 역할(기획자, 개발자, 디자이너)을 선택하라는 프롬프트가 나타납니다.
 
 ### API 키 설정
 
@@ -227,48 +202,41 @@ export OPENAI_API_KEY=sk-...
 # Ollama는 키 불필요, 로컬에서 실행 중이면 됩니다
 ```
 
-### 플랜 생성
+### 기획서 분석
 
-기획자(PM)와 아키텍트 역할을 순서대로 실행해 `docs/PRD.md`, `docs/architecture.md`, `.mlc/tasks.json`을 생성합니다.
-
-```bash
-mlc plan "프로젝트와 마감일별로 할 일을 관리할 수 있는 투두 앱"
-```
-
-각 AI 역할이 응답을 생성하는 동안 터미널에 실시간 채팅 뷰가 표시됩니다. diff를 검토한 뒤 파일 적용 여부를 확인합니다.
-
-### 태스크 구현
+설정된 파이프라인 역할을 실행하여 리뷰 리포트와 체크리스트를 생성합니다.
 
 ```bash
-# 다음 pending 태스크 실행
-mlc run
-
-# 특정 태스크 ID 지정
-mlc run task-001
-
-# 모든 pending 태스크 순서대로 실행
-mlc run --all
+spex plan --file docs/spec.md
 ```
 
-### 코드 리뷰
+아이디어를 직접 전달할 수도 있습니다:
 
 ```bash
-mlc review
+spex plan "프로젝트와 마감일별로 할 일을 관리할 수 있는 투두 앱"
 ```
 
-심각도별로 분류된 리뷰 보고서를 `docs/review.md`에 생성합니다.
+각 AI 역할이 응답을 생성하는 동안 터미널에 실시간 스트리밍 뷰가 표시됩니다. diff를 검토한 뒤 파일 적용 여부를 확인합니다.
 
 ### 프로젝트 상태 확인
 
 ```bash
-mlc status
+spex status
 ```
 
 ### 사용 가능한 LLM 프로바이더 확인
 
 ```bash
-mlc providers
+spex providers
 ```
+
+### 웹 대시보드 실행
+
+```bash
+spex dashboard
+```
+
+브라우저 기반 UI로 워크플로우를 시각화하고 결과를 검토합니다. `-p <포트>`로 포트를 지정할 수 있습니다.
 
 ---
 
@@ -281,15 +249,15 @@ AI 역할이 실행되는 중에 언제든지 끼어들어 지시사항을 줄 �
 AI 역할이 응답을 스트리밍하는 도중 `i` 키를 누르면 현재 응답이 중단되고 입력 프롬프트가 나타납니다.
 
 ```
-  개발자  claude-sonnet-4-6
+  SpecReviewer  claude-sonnet-4-6
  --------------------------------
- | TodoList 컴포넌트를 구현하겠습니다...
+ | 기획서를 분석하겠습니다...
         < i 키 입력 >
 
   CEO 개입
  --------------------------------
-  > TypeScript strict mode를 사용해 주세요.
-  > 모든 컴포넌트는 함수형으로 작성해 주세요.
+  > 결제 플로우의 엣지케이스에 집중해 주세요.
+  > 접근성 요구사항도 확인해 주세요.
   >         < 빈 줄로 입력 완료 >
 ```
 
@@ -297,10 +265,10 @@ AI 역할이 응답을 스트리밍하는 도중 `i` 키를 누르면 현재 응
 
 ### 역할 전환 체크포인트
 
-각 역할이 완료되고 다음 역할이 시작되기 전에 mlc가 일시 정지하고 입력을 기다립니다.
+각 역할이 완료되고 다음 역할이 시작되기 전에 spex가 일시 정지하고 입력을 기다립니다.
 
 ```
-  기획자 PM 완료  ->  아키텍트 시작 전
+  SpecReviewer 완료  ->  DevChecklist 시작 전
   Enter = 계속   i = 메모 추가   q = 중단
 ```
 
@@ -310,16 +278,7 @@ AI 역할이 응답을 스트리밍하는 도중 `i` 키를 누르면 현재 응
 | `i` | 메모를 입력한 뒤 진행 |
 | `q` | 파이프라인 전체 중단 |
 
-CEO 메모는 `.mlc/ceo-notes.json`에 저장되고, 이후 모든 역할의 컨텍스트에 자동으로 포함됩니다.
-
-### 개입 비활성화
-
-CI 환경 또는 스크립트에서 비대화형으로 실행하려면 `--no-interactive`를 사용합니다.
-
-```bash
-mlc plan "아이디어" --apply --no-interactive
-mlc run --all --apply --no-interactive
-```
+CEO 메모는 `.spex/ceo-notes.json`에 저장되고, 이후 모든 역할의 컨텍스트에 자동으로 포함됩니다.
 
 ---
 
@@ -327,20 +286,18 @@ mlc run --all --apply --no-interactive
 
 | 명령어 | 설명 |
 |---|---|
-| `mlc init <project-name>` | 새 프로젝트 초기화 |
-| `mlc plan [idea]` | 기획자, 아키텍트 역할 실행 |
-| `mlc run [task-id]` | 개발자 역할로 태스크 하나 실행 |
-| `mlc run --all` | 모든 pending 태스크 순서대로 실행 |
-| `mlc review` | 리뷰어 역할 실행 |
-| `mlc status` | 현재 워크플로우 상태와 태스크 목록 표시 |
-| `mlc providers` | 등록된 LLM 프로바이더 상태 확인 |
+| `spex init <project-name>` | 역할 선택과 함께 새 프로젝트 초기화 |
+| `spex plan [idea]` | 기획서에 대해 설정된 파이프라인 실행 |
+| `spex status` | 현재 프로젝트 상태 및 파이프라인 진행 상황 표시 |
+| `spex providers` | 등록된 LLM 프로바이더 상태 확인 |
+| `spex dashboard` | 웹 대시보드 서버 실행 |
 
 ### 주요 플래그
 
 | 플래그 | 설명 |
 |---|---|
+| `--file <path>` | 분석할 기획서 문서 경로 지정 |
 | `--apply` | 인터랙티브 확인 없이 파일 변경사항 즉시 적용 |
-| `--no-interactive` | CEO 개입 프롬프트 비활성화 (CI용) |
 
 ---
 
@@ -398,7 +355,7 @@ class MyProvider implements ILLMProvider {
 router.register('my-provider', new MyProvider());
 ```
 
-`mlc.config.yaml`에서 참조합니다.
+`spex.config.yaml`에서 참조합니다.
 
 ```yaml
 llm:
@@ -406,10 +363,10 @@ llm:
     my-provider:
       type: custom
 
-roles:
-  developer:
+pipeline:
+  - role: spec-reviewer
     provider: my-provider
-    temperature: 0.2
+    temperature: 0.7
 ```
 
 ### 이벤트 스트림 구독
@@ -432,16 +389,6 @@ bus.subscribe((event) => {
 ```
 
 `createLLMRouterFromConfig`와 `Orchestrator` 생성 시 버스를 전달해 연결합니다.
-
----
-
-## 로드맵
-
-- 워크플로우 시각화와 diff 뷰어를 포함한 웹 대시보드
-- 의존성 없는 태스크의 병렬 실행
-- 역할별 프롬프트 커스터마이징
-- 여러 단계의 diff를 모아 한 번에 적용하는 staged changes
-- 커스텀 역할 플러그인 시스템
 
 ---
 
