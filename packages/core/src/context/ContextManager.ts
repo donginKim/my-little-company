@@ -1,9 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
-import type { WorkflowState, RoleOutput } from '../types/index.js';
+import type { WorkflowState, RoleOutput, UserRole } from '../types/index.js';
 
-const STATE_FILE = '.mlc/state.json';
-const CEO_NOTES_FILE = '.mlc/ceo-notes.json';
+const STATE_FILE = '.spex/state.json';
+const CEO_NOTES_FILE = '.spex/ceo-notes.json';
 
 export interface CeoNote {
   afterStepId: string;
@@ -38,11 +38,12 @@ export class ContextManager {
     await fs.writeFile(this.statePath, JSON.stringify(state, null, 2), 'utf-8');
   }
 
-  async initState(projectName: string, idea: string): Promise<WorkflowState> {
+  async initState(projectName: string, idea: string, userRole: UserRole = 'planner'): Promise<WorkflowState> {
     const state: WorkflowState = {
       projectName,
       projectPath: this.projectPath,
       idea,
+      userRole,
       completedStepIds: [],
       outputs: {},
       createdAt: new Date().toISOString(),
@@ -138,7 +139,7 @@ export class ContextManager {
     const state = await this.loadState();
     if (!state) {
       throw new Error(
-        `프로젝트 상태를 찾을 수 없습니다. 'mlc init <project-name>'을 먼저 실행하세요.`
+        `프로젝트 상태를 찾을 수 없습니다. 'spex init <project-name>'을 먼저 실행하세요.`
       );
     }
     return state;

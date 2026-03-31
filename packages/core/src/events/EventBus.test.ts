@@ -7,10 +7,10 @@ describe('EventBus', () => {
     const listener = vi.fn();
     bus.subscribe(listener);
 
-    bus.publish({ type: 'role:start', role: 'pm', stepId: 'pm-1', stepLabel: 'PM' });
+    bus.publish({ type: 'role:start', role: 'spec-reviewer', stepId: 'spec-reviewer-1', stepLabel: '기획서 검토' });
 
     expect(listener).toHaveBeenCalledOnce();
-    expect(listener).toHaveBeenCalledWith({ type: 'role:start', role: 'pm', stepId: 'pm-1', stepLabel: 'PM' });
+    expect(listener).toHaveBeenCalledWith({ type: 'role:start', role: 'spec-reviewer', stepId: 'spec-reviewer-1', stepLabel: '기획서 검토' });
   });
 
   it('여러 리스너 모두 이벤트를 수신한다', () => {
@@ -20,7 +20,7 @@ describe('EventBus', () => {
     bus.subscribe(a);
     bus.subscribe(b);
 
-    bus.publish({ type: 'role:complete', role: 'pm', stepId: 'pm-1', stepLabel: 'PM', summary: '완료' });
+    bus.publish({ type: 'role:complete', role: 'spec-reviewer', stepId: 'spec-reviewer-1', stepLabel: '기획서 검토', summary: '완료' });
 
     expect(a).toHaveBeenCalledOnce();
     expect(b).toHaveBeenCalledOnce();
@@ -32,7 +32,7 @@ describe('EventBus', () => {
     bus.subscribe(listener);
     bus.unsubscribe(listener);
 
-    bus.publish({ type: 'role:start', role: 'architect', stepId: 'architect-1', stepLabel: 'Architect' });
+    bus.publish({ type: 'role:start', role: 'dev-checklist', stepId: 'dev-checklist-1', stepLabel: '아키텍처 조언' });
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -42,11 +42,11 @@ describe('EventBus', () => {
     const received: string[] = [];
     bus.subscribe((e) => received.push(e.type));
 
-    bus.publish({ type: 'role:start',       role: 'pm', stepId: 'pm-1', stepLabel: 'PM' });
+    bus.publish({ type: 'role:start',       role: 'spec-reviewer', stepId: 'spec-reviewer-1', stepLabel: '기획서 검토' });
     bus.publish({ type: 'llm:token',        token: 'hello' });
-    bus.publish({ type: 'role:complete',    role: 'pm', stepId: 'pm-1', stepLabel: 'PM', summary: 'done' });
-    bus.publish({ type: 'context:transfer', fromId: 'pm-1', fromLabel: 'PM', toId: 'architect-1', toLabel: 'Architect', length: 100, preview: '...' });
-    bus.publish({ type: 'artifact:save',    role: 'pm', stepId: 'pm-1', filePath: 'docs/PRD.md', fileType: 'markdown' });
+    bus.publish({ type: 'role:complete',    role: 'spec-reviewer', stepId: 'spec-reviewer-1', stepLabel: '기획서 검토', summary: 'done' });
+    bus.publish({ type: 'context:transfer', fromId: 'spec-reviewer-1', fromLabel: '기획서 검토', toId: 'dev-checklist-1', toLabel: '아키텍처 조언', length: 100, preview: '...' });
+    bus.publish({ type: 'artifact:save',    role: 'spec-reviewer', stepId: 'spec-reviewer-1', filePath: 'docs/spec-review.md', fileType: 'markdown' });
 
     expect(received).toEqual([
       'role:start',

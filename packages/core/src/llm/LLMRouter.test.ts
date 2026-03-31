@@ -101,7 +101,7 @@ describe('LLMRouter', () => {
 
     for await (const _ of routerWithBus.completeStream(
       [{ role: 'user', content: 'hi' }],
-      { role: 'pm' }
+      { role: 'spec-reviewer' }
     )) { /* consume */ }
 
     expect(events).toContain('llm:request');
@@ -117,7 +117,7 @@ describe('LLMRouter', () => {
     const routerWithBus = new LLMRouter({ defaultProvider: 'provider-a', providers: {} }, bus);
     routerWithBus.register('provider-a', mockA);
 
-    await routerWithBus.complete([{ role: 'user', content: 'hi' }], { role: 'pm' });
+    await routerWithBus.complete([{ role: 'user', content: 'hi' }], { role: 'spec-reviewer' });
 
     expect(types).toContain('llm:request');
     expect(types).toContain('llm:response');

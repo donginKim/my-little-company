@@ -1,10 +1,10 @@
-# mlc.config.yaml
-# My Little Company 설정 파일
+# spex.config.yaml
+# SPEX (Spec Expert) - 11번가 기획서 기반 AI 협업 도구
 #
 # 환경변수 참조: ${VAR_NAME}
 # 파일 위치 탐색 순서:
-#   1. 프로젝트 루트 mlc.config.yaml / .yml / .json
-#   2. ~/.mlc/config.yaml / config.json
+#   1. 프로젝트 루트 spex.config.yaml / .yml / .json
+#   2. ~/.spex/config.yaml / config.json
 #   3. 환경변수 자동 감지
 
 # ──────────────────────────────────────────────
@@ -45,54 +45,54 @@ llm:
       baseUrl: http://localhost:11434
       defaultModel: llama3
 
-    # Ollama - 코드 특화
-    ollama-code:
-      type: ollama
-      baseUrl: http://localhost:11434
-      defaultModel: codellama
-
 # ──────────────────────────────────────────────
-# 역할별 설정
+# 파이프라인 설정
 #
-# provider  : 위 providers 맵의 키
-# model     : 프로바이더 기본 모델을 오버라이드
+# 사용자 역할에 따라 적절한 파이프라인을 선택하세요:
+#
+# role 옵션:
+#   spec-reviewer  : 기획서 검토 + TODO/체크리스트 생성 (기획자용)
+#   dev-checklist   : 개발 체크리스트 (개발자용)
+#   design-advisor : 디자인/템플릿 조언 (디자이너용)
+#
 # temperature:
-#   0.0 ~ 0.3  정확하고 일관된 출력 (코드, 설계)
-#   0.4 ~ 0.7  균형 잡힌 출력 (리뷰, 분석)
-#   0.8 ~ 1.2  창의적이고 다양한 출력 (기획, 아이디어)
-# maxTokens : 최대 응답 길이
+#   0.0 ~ 0.3  정확하고 일관된 출력
+#   0.4 ~ 0.7  균형 잡힌 출력
+#   0.8 ~ 1.2  창의적이고 다양한 출력
 # ──────────────────────────────────────────────
-roles:
-  pm:
+
+# 기획자용 파이프라인 (기본)
+pipeline:
+  - role: spec-reviewer
     provider: anthropic
     model: claude-sonnet-4-6
-    temperature: 0.8
-    maxTokens: 4096
-
-  architect:
-    provider: openai
-    model: gpt-4o
-    temperature: 0.3
+    temperature: 0.7
     maxTokens: 8192
 
-  developer:
-    provider: ollama-code
-    model: codellama
-    temperature: 0.1
-    maxTokens: 8192
+# 개발자용 파이프라인
+# pipeline:
+#   - role: dev-checklist
+#     provider: anthropic
+#     model: claude-sonnet-4-6
+#     temperature: 0.5
+#     maxTokens: 8192
 
-  reviewer:
-    provider: anthropic
-    model: claude-sonnet-4-6
-    temperature: 0.5
-    maxTokens: 4096
+# 디자이너용 파이프라인
+# pipeline:
+#   - role: design-advisor
+#     provider: anthropic
+#     model: claude-sonnet-4-6
+#     temperature: 0.7
+#     maxTokens: 8192
 
-  # QA 역할 (선택적)
-  # - role: qa
-  #   provider: anthropic
-  #   model: claude-sonnet-4-6
-  #   temperature: 0.3
-  #   maxTokens: 4096
+# 다중 검토 예시 (같은 역할을 2번 실행하여 교차 검증)
+# pipeline:
+#   - role: spec-reviewer
+#     temperature: 0.7
+#     maxTokens: 8192
+#   - role: spec-reviewer
+#     temperature: 0.5
+#     maxTokens: 8192
 
 # true 로 설정하면 파일을 실제로 쓰지 않습니다 (diff 미리보기만)
 safeMode: false

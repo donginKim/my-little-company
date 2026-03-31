@@ -1,14 +1,14 @@
 import type { LLMRouter } from '../llm/LLMRouter.js';
-import type { FileChange, ApplyResult, Task, WorkflowState, ResolvedPipelineStep, RoleName } from '../types/index.js';
+import type { FileChange, ApplyResult, TodoItem, WorkflowState, ResolvedPipelineStep, UserRole, SourceConfig } from '../types/index.js';
 import type { EventBus } from '../events/EventBus.js';
 import { ContextManager } from '../context/ContextManager.js';
+import { SourceLoader } from '../context/SourceLoader.js';
 import { FileSystemAdapter } from '../fs/FileSystemAdapter.js';
 import { GitAdapter } from '../git/GitAdapter.js';
-import { ArchitectRole } from '../roles/ArchitectRole.js';
-import { DeveloperRole } from '../roles/DeveloperRole.js';
-import { PMRole } from '../roles/PMRole.js';
-import { ReviewerRole } from '../roles/ReviewerRole.js';
-import { QARole } from '../roles/QARole.js';
+import { SpecReviewerRole } from '../roles/SpecReviewerRole.js';
+import { DevChecklistRole } from '../roles/DevChecklistRole.js';
+import { DesignAdvisorRole } from '../roles/DesignAdvisorRole.js';
+import { CodeImpactAnalyzerRole } from '../roles/CodeImpactAnalyzerRole.js';
 import type { BaseRole } from '../roles/RoleEngine.js';
 import fs from 'fs/promises';
 import path from 'path';
@@ -19,6 +19,8 @@ export interface OrchestratorConfig {
   stream?: boolean;
   /** 실행할 파이프라인 스텝 목록 (ID·레이블 포함) */
   pipeline?: ResolvedPipelineStep[];
+  /** 소스코드 저장소 설정 목록 */
+  sources?: SourceConfig[];
 }
 
 /** CLI에서 주입하는 인터럽트 어댑터 인터페이스 (core는 CLI에 의존하지 않는다) */
@@ -39,6 +41,7 @@ export interface InterruptAdapter {
 export class Orchestrator {
   private router: LLMRouter;
   private context: ContextManager;
+  private sourceLoader: SourceLoader;
   private fsAdapter: FileSystemAdapter;
   private git: GitAdapter;
   private config: OrchestratorConfig;
@@ -51,6 +54,7 @@ export class Orchestrator {
     this.bus = bus;
     this.interrupt = interrupt;
     this.context = new ContextManager(config.projectPath);
+    this.sourceLoader = new SourceLoader();
     this.fsAdapter = new FileSystemAdapter(config.projectPath, config.readOnly ?? false);
     this.git = new GitAdapter(config.projectPath);
   }
@@ -59,10 +63,10 @@ export class Orchestrator {
   // 프로젝트 초기화
   // ──────────────────────────────────────────────
 
-  async initProject(projectName: string, idea: string): Promise<WorkflowState> {
+  async initProject(projectName: string, idea: string, userRole: UserRole = 'planner'): Promise<WorkflowState> {
     const isRepo = await this.git.isGitRepo();
     if (!isRepo) await this.git.init();
-    return this.context.initState(projectName, idea);
+    return this.context.initState(projectName, idea, userRole);
   }
 
   // ──────────────────────────────────────────────
@@ -71,9 +75,8 @@ export class Orchestrator {
 
   /**
    * 지정된 스텝 하나를 실행하고 FileChange 목록을 반환한다.
-   * developer 스텝은 다음 pending 태스크를 자동으로 선택한다.
    */
-  async runStep(stepIndex: number, taskId?: string): Promise<FileChange[]> {
+  async runStep(stepIndex: number): Promise<FileChange[]> {
     const pipeline = this.config.pipeline ?? [];
     const step = pipeline[stepIndex];
     if (!step) throw new Error(`스텝 ${stepIndex}가 파이프라인에 존재하지 않습니다.`);
@@ -84,43 +87,31 @@ export class Orchestrator {
       await this.runCheckpoint(prev.id, prev.label, step.id, step.label);
     }
 
-    const contextStr = await this.context.buildContext();
-    this.emitContextTransfer(stepIndex, contextStr);
+    let contextStr = await this.context.buildContext();
 
-    let task: Task | undefined;
-    if (step.role === 'developer') {
-      task = taskId ? (await this.getTask(taskId) ?? undefined) : (await this.getNextPendingTask() ?? undefined);
-      if (!task) {
-        // Check if architect step exists in pipeline before this step
-        const hasArchitectBefore = pipeline
-          .slice(0, stepIndex)
-          .some((s) => s.role === 'architect');
-        if (!hasArchitectBefore) {
-          throw new Error(
-            `developer 스텝을 실행하려면 파이프라인에 architect 스텝이 먼저 있어야 합니다. ` +
-            `설정에서 architect 스텝을 developer 앞에 추가하세요.`
-          );
-        }
-        throw new Error(
-          `실행할 태스크가 없습니다. architect 스텝의 결과(tasks.json)가 아직 적용되지 않았거나 ` +
-          `모든 태스크가 이미 완료되었습니다.`
-        );
+    // 스텝에 sources가 지정된 경우, 소스코드를 컨텍스트에 추가
+    let sourceFiles: import('../context/SourceLoader.js').SourceFile[] = [];
+    if (step.sources && step.sources.length > 0 && this.config.sources) {
+      sourceFiles = await this.sourceLoader.loadSources(this.config.sources, step.sources);
+      const sourceContext = this.sourceLoader.formatForContext(sourceFiles);
+      if (sourceContext) {
+        contextStr += '\n\n' + sourceContext;
       }
     }
 
-    const state = await this.context.loadState();
-    const hasPreloadedDocs = (state?.preloadedDocs?.length ?? 0) > 0;
-    const isDocReview = hasPreloadedDocs && step.role === 'pm' && step.instanceIndex === 1;
-    const role = this.createRole(step, task, isDocReview);
+    this.emitContextTransfer(stepIndex, contextStr);
+
+    const role = this.createRole(step);
+
+    // code-impact-analyzer에 소스파일 참조 전달 (2단계 필터링용)
+    if (role instanceof CodeImpactAnalyzerRole && sourceFiles.length > 0) {
+      role.setSourceFiles(sourceFiles, this.sourceLoader);
+    }
 
     this.interrupt?.reset();
     this.startStreamInterrupt(step.id, step.label);
     const output = await role.execute(contextStr, this.interrupt?.signal);
     this.interrupt?.stopListening();
-
-    if (step.role === 'developer' && task) {
-      await this.updateTaskStatus(task.id, 'done');
-    }
 
     await this.context.updateStep(step.id, output);
     return this.fsAdapter.prepareChanges(output.artifacts);
@@ -153,7 +144,7 @@ export class Orchestrator {
 
   /**
    * 외부 문서 파일을 읽어 컨텍스트에 사전 로드한다.
-   * mlc plan --file 옵션에서 사용.
+   * spex plan --file 옵션에서 사용.
    */
   async loadDocuments(filePaths: string[]): Promise<void> {
     const docs: Array<{ name: string; content: string }> = [];
@@ -181,7 +172,7 @@ export class Orchestrator {
       const state = await this.context.loadState();
       const lastId = state?.completedStepIds.at(-1) ?? 'changes';
       await this.git.stageAndCommit(
-        `feat(mlc): apply ${lastId} [auto]`,
+        `feat(spex): apply ${lastId} [auto]`,
         result.applied
       );
     }
@@ -196,10 +187,10 @@ export class Orchestrator {
     return this.context.loadState();
   }
 
-  async getTasks(): Promise<Task[]> {
+  async getTodoItems(): Promise<TodoItem[]> {
     try {
-      const raw = await this.fsAdapter.readFile('.mlc/tasks.json');
-      return (JSON.parse(raw) as any).tasks ?? [];
+      const raw = await this.fsAdapter.readFile('.spex/todo-checklist.json');
+      return (JSON.parse(raw) as any).items ?? [];
     } catch {
       return [];
     }
@@ -254,7 +245,7 @@ export class Orchestrator {
   // Private helpers
   // ──────────────────────────────────────────────
 
-  private createRole(step: ResolvedPipelineStep, task?: Task, isDocReview?: boolean): BaseRole {
+  private createRole(step: ResolvedPipelineStep): BaseRole {
     const config = {
       llmOptions: {
         provider: step.provider,
@@ -267,20 +258,13 @@ export class Orchestrator {
       stepLabel: step.label,
       instanceIndex: step.instanceIndex,
       totalInstances: step.totalInstances,
-      isDocReview,
-      mode: step.mode,
     };
 
     switch (step.role) {
-      case 'pm':        return new PMRole(this.router, config, this.bus);
-      case 'architect': return new ArchitectRole(this.router, config, this.bus);
-      case 'developer': {
-        const devRole = new DeveloperRole(this.router, config, this.bus);
-        if (task) devRole.setTask(task);
-        return devRole;
-      }
-      case 'reviewer':  return new ReviewerRole(this.router, config, this.bus);
-      case 'qa':        return new QARole(this.router, config, this.bus);
+      case 'spec-reviewer':          return new SpecReviewerRole(this.router, config, this.bus);
+      case 'dev-checklist':           return new DevChecklistRole(this.router, config, this.bus);
+      case 'design-advisor':         return new DesignAdvisorRole(this.router, config, this.bus);
+      case 'code-impact-analyzer':   return new CodeImpactAnalyzerRole(this.router, config, this.bus);
     }
   }
 
@@ -299,29 +283,5 @@ export class Orchestrator {
       length: context.length,
       preview: context.slice(0, 120).replace(/\n/g, ' '),
     });
-  }
-
-  private async getTask(taskId: string): Promise<Task | null> {
-    return (await this.getTasks()).find((t) => t.id === taskId) ?? null;
-  }
-
-  private async getNextPendingTask(): Promise<Task | null> {
-    return (await this.getTasks()).find((t) => t.status === 'pending') ?? null;
-  }
-
-  private async updateTaskStatus(taskId: string, status: Task['status']): Promise<void> {
-    try {
-      const raw = await this.fsAdapter.readFile('.mlc/tasks.json');
-      const taskList = JSON.parse(raw);
-      const task = taskList.tasks?.find((t: Task) => t.id === taskId);
-      if (task) {
-        task.status = status;
-        await fs.writeFile(
-          path.join(this.config.projectPath, '.mlc/tasks.json'),
-          JSON.stringify(taskList, null, 2),
-          'utf-8'
-        );
-      }
-    } catch { /* 무시 */ }
   }
 }

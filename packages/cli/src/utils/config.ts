@@ -1,36 +1,56 @@
 import fs from 'fs/promises';
 import path from 'path';
 import yaml from 'js-yaml';
-import type { LLMRouterConfig, PipelineStep, ResolvedPipelineStep, RoleName } from '@mlc/core';
+import type { LLMRouterConfig, PipelineStep, ResolvedPipelineStep, RoleName, SourceConfig, UserRole } from '@mlc/core';
 
 // ──────────────────────────────────────────────
 // 타입
 // ──────────────────────────────────────────────
 
-export interface MlcConfig {
+export interface SpexConfig {
   llm: LLMRouterConfig;
   /** pipeline 배열: 실행 순서와 역할별 설정을 정의 */
   pipeline?: PipelineStep[];
+  /** 소스코드 저장소 설정 */
+  sources?: SourceConfig[];
   safeMode?: boolean;
 }
 
 // ──────────────────────────────────────────────
-// 기본 파이프라인
+// 사용자 역할별 기본 파이프라인
 // ──────────────────────────────────────────────
 
-const DEFAULT_PIPELINE: PipelineStep[] = [
-  { role: 'pm',        temperature: 0.8, maxTokens: 4096 },
-  { role: 'architect', temperature: 0.3, maxTokens: 8192 },
-  { role: 'developer', temperature: 0.2, maxTokens: 8192 },
-  { role: 'reviewer',  temperature: 0.5, maxTokens: 4096 },
+const PLANNER_PIPELINE: PipelineStep[] = [
+  { role: 'spec-reviewer', temperature: 0.7, maxTokens: 8192 },
 ];
 
-const DEFAULT_CONFIG: MlcConfig = {
+const DEVELOPER_PIPELINE: PipelineStep[] = [
+  { role: 'dev-checklist', temperature: 0.5, maxTokens: 8192 },
+];
+
+const DESIGNER_PIPELINE: PipelineStep[] = [
+  { role: 'design-advisor', temperature: 0.7, maxTokens: 8192 },
+];
+
+/** 사용자 역할에 따른 기본 파이프라인 반환 */
+export function getPipelineForRole(userRole: UserRole): PipelineStep[] {
+  switch (userRole) {
+    case 'planner':   return PLANNER_PIPELINE;
+    case 'developer': return DEVELOPER_PIPELINE;
+    case 'designer':  return DESIGNER_PIPELINE;
+    default:          return PLANNER_PIPELINE;
+  }
+}
+
+const DEFAULT_PIPELINE = PLANNER_PIPELINE;
+
+const DEFAULT_CONFIG: SpexConfig = {
   llm: {
     defaultProvider: 'anthropic',
     providers: {
       anthropic: { type: 'anthropic' },
       openai:    { type: 'openai' },
+      gemini:    { type: 'gemini' },
       ollama:    { type: 'ollama', baseUrl: 'http://localhost:11434' },
     },
   },
@@ -44,11 +64,10 @@ const DEFAULT_CONFIG: MlcConfig = {
 
 /**
  * PipelineStep 배열을 받아 ResolvedPipelineStep 배열로 변환한다.
- * 같은 역할이 여러 번 등장하면 "pm-1", "pm-2" 형태의 ID를 부여하고,
- * 중복이 있으면 레이블을 "PM (1/2)"처럼 표시한다.
+ * 같은 역할이 여러 번 등장하면 "spec-reviewer-1", "spec-reviewer-2" 형태의 ID를 부여하고,
+ * 중복이 있으면 레이블을 "기획서 검토 (1/2)"처럼 표시한다.
  */
 export function resolvePipeline(steps: PipelineStep[]): ResolvedPipelineStep[] {
-  // 역할별 총 등장 횟수
   const totals: Partial<Record<RoleName, number>> = {};
   for (const s of steps) {
     totals[s.role] = (totals[s.role] ?? 0) + 1;
@@ -56,11 +75,10 @@ export function resolvePipeline(steps: PipelineStep[]): ResolvedPipelineStep[] {
 
   const counters: Partial<Record<RoleName, number>> = {};
   const roleNameMap: Record<RoleName, string> = {
-    pm: 'PM',
-    architect: 'Architect',
-    developer: 'Developer',
-    reviewer: 'Reviewer',
-    qa: 'QA',
+    'spec-reviewer': '기획서 검토',
+    'dev-checklist': '개발 체크리스트',
+    'design-advisor': '디자인 조언',
+    'code-impact-analyzer': '코드 임팩트 분석',
   };
 
   return steps.map((step) => {
@@ -78,16 +96,16 @@ export function resolvePipeline(steps: PipelineStep[]): ResolvedPipelineStep[] {
 // 로더
 // ──────────────────────────────────────────────
 
-export async function loadConfig(projectPath?: string): Promise<MlcConfig> {
+export async function loadConfig(projectPath?: string): Promise<SpexConfig> {
   const home = process.env.HOME ?? '~';
   const base = projectPath ?? process.cwd();
 
   const candidates = [
-    path.join(base, 'mlc.config.yaml'),
-    path.join(base, 'mlc.config.yml'),
-    path.join(base, 'mlc.config.json'),
-    path.join(home, '.mlc', 'config.yaml'),
-    path.join(home, '.mlc', 'config.json'),
+    path.join(base, 'spex.config.yaml'),
+    path.join(base, 'spex.config.yml'),
+    path.join(base, 'spex.config.json'),
+    path.join(home, '.spex', 'config.yaml'),
+    path.join(home, '.spex', 'config.json'),
   ];
 
   for (const filePath of candidates) {
@@ -102,13 +120,13 @@ export async function loadConfig(projectPath?: string): Promise<MlcConfig> {
   return autoConfig();
 }
 
-export async function writeDefaultYaml(projectPath: string): Promise<void> {
-  const filePath = path.join(projectPath, 'mlc.config.yaml');
-  await fs.writeFile(filePath, EXAMPLE_YAML, 'utf-8');
+export async function writeDefaultYaml(projectPath: string, userRole: UserRole = 'planner'): Promise<void> {
+  const filePath = path.join(projectPath, 'spex.config.yaml');
+  await fs.writeFile(filePath, getExampleYaml(userRole), 'utf-8');
 }
 
-export async function writeDefaultConfig(projectPath: string): Promise<void> {
-  await writeDefaultYaml(projectPath);
+export async function writeDefaultConfig(projectPath: string, userRole: UserRole = 'planner'): Promise<void> {
+  await writeDefaultYaml(projectPath, userRole);
 }
 
 // ──────────────────────────────────────────────
@@ -123,12 +141,12 @@ async function tryRead(filePath: string): Promise<string | null> {
   }
 }
 
-function parseFile(filePath: string, content: string): Partial<MlcConfig> | null {
+function parseFile(filePath: string, content: string): Partial<SpexConfig> | null {
   try {
     if (filePath.endsWith('.yaml') || filePath.endsWith('.yml')) {
-      return yaml.load(content) as Partial<MlcConfig>;
+      return yaml.load(content) as Partial<SpexConfig>;
     }
-    return JSON.parse(content) as Partial<MlcConfig>;
+    return JSON.parse(content) as Partial<SpexConfig>;
   } catch (err) {
     console.error(`설정 파일 파싱 오류 (${filePath}): ${err}`);
     return null;
@@ -142,11 +160,12 @@ function interpolateEnv(content: string): string {
   });
 }
 
-function autoConfig(): MlcConfig {
+function autoConfig(): SpexConfig {
   const defaultProvider =
-    process.env.MLC_DEFAULT_PROVIDER ??
+    process.env.SPEX_DEFAULT_PROVIDER ??
     (process.env.ANTHROPIC_API_KEY ? 'anthropic' :
-     process.env.OPENAI_API_KEY    ? 'openai'    : 'ollama');
+     process.env.OPENAI_API_KEY    ? 'openai'    :
+     process.env.GEMINI_API_KEY    ? 'gemini'    : 'ollama');
 
   return {
     ...DEFAULT_CONFIG,
@@ -154,8 +173,7 @@ function autoConfig(): MlcConfig {
   };
 }
 
-function mergeConfig(base: MlcConfig, override: Partial<MlcConfig>): MlcConfig {
-  // pipeline: override가 있으면 사용, 없으면 base 사용
+function mergeConfig(base: SpexConfig, override: Partial<SpexConfig>): SpexConfig {
   const pipeline = override.pipeline ?? base.pipeline ?? DEFAULT_PIPELINE;
 
   return {
@@ -169,6 +187,7 @@ function mergeConfig(base: MlcConfig, override: Partial<MlcConfig>): MlcConfig {
       },
     },
     pipeline,
+    sources: override.sources ?? base.sources,
   };
 }
 
@@ -176,8 +195,11 @@ function mergeConfig(base: MlcConfig, override: Partial<MlcConfig>): MlcConfig {
 // 예시 YAML
 // ──────────────────────────────────────────────
 
-const EXAMPLE_YAML = `# mlc.config.yaml
-# My Little Company 설정 파일
+function getExampleYaml(userRole: UserRole): string {
+  const pipelineSection = getPipelineYaml(userRole);
+
+  return `# spex.config.yaml
+# SPEX - 11번가 기획서 기반 AI 협업 도구 (Spec Expert)
 # 환경변수는 \${VAR_NAME} 형식으로 참조합니다.
 
 llm:
@@ -195,50 +217,60 @@ llm:
       apiKey: \${OPENAI_API_KEY}
       defaultModel: gpt-4o
 
-    openai-mini:
-      type: openai
-      apiKey: \${OPENAI_API_KEY}
-      defaultModel: gpt-4o-mini
+    gemini:
+      type: gemini
+      apiKey: \${GEMINI_API_KEY}
+      defaultModel: gemini-2.5-flash
 
     ollama:
       type: ollama
       baseUrl: http://localhost:11434
       defaultModel: llama3
 
-    ollama-code:
-      type: ollama
-      baseUrl: http://localhost:11434
-      defaultModel: codellama
-
-# pipeline: 실행할 역할을 순서대로 나열합니다.
-# 같은 역할을 여러 번 써도 됩니다 (예: pm 2번).
-# role: pm | architect | developer | reviewer
-# provider, model, temperature, maxTokens는 각 스텝마다 개별 설정 가능.
-pipeline:
-  - role: pm
-    provider: anthropic
-    model: claude-sonnet-4-6
-    temperature: 0.8      # 창의적인 기획을 위해 높게
-    maxTokens: 4096
-
-  - role: architect
-    provider: openai
-    model: gpt-4o
-    temperature: 0.3      # 정확한 설계를 위해 낮게
-    maxTokens: 8192
-
-  - role: developer
-    provider: ollama-code
-    model: codellama
-    temperature: 0.2      # 코드는 정확성 최우선
-    maxTokens: 8192
-
-  - role: reviewer
-    provider: anthropic
-    model: claude-sonnet-4-6
-    temperature: 0.5
-    maxTokens: 4096
+# pipeline: 사용자 역할에 맞는 AI 분석 단계를 정의합니다.
+# role: spec-reviewer | dev-checklist | design-advisor
+# 같은 역할을 여러 번 써서 다중 검토도 가능합니다.
+${pipelineSection}
 
 # true로 설정하면 파일을 실제로 쓰지 않습니다 (미리보기만)
 safeMode: false
 `;
+}
+
+function getPipelineYaml(userRole: UserRole): string {
+  switch (userRole) {
+    case 'planner':
+      return `# 기획자용: 기획서 검토 및 TODO/체크리스트 생성
+pipeline:
+  - role: spec-reviewer
+    provider: anthropic
+    model: claude-sonnet-4-6
+    temperature: 0.7
+    maxTokens: 8192`;
+
+    case 'developer':
+      return `# 개발자용: 기획서 기반 개발 체크리스트
+pipeline:
+  - role: dev-checklist
+    provider: anthropic
+    model: claude-sonnet-4-6
+    temperature: 0.5
+    maxTokens: 8192`;
+
+    case 'designer':
+      return `# 디자이너용: 디자인/템플릿 조언
+pipeline:
+  - role: design-advisor
+    provider: anthropic
+    model: claude-sonnet-4-6
+    temperature: 0.7
+    maxTokens: 8192`;
+
+    default:
+      return `# 기획자용 (기본)
+pipeline:
+  - role: spec-reviewer
+    temperature: 0.7
+    maxTokens: 8192`;
+  }
+}

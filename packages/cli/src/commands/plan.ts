@@ -1,9 +1,9 @@
 import inquirer from 'inquirer';
-import { Orchestrator, EventBus, createLLMRouterFromConfig } from '@mlc/core';
-import { printSuccess, printError, printDiffs, printWarning } from '../utils/display.js';
+import { Orchestrator, EventBus, createLLMRouterFromConfig, UserRoleLabel } from '@mlc/core';
+import { printSuccess, printError, printDiffs, printWarning, printInfo } from '../utils/display.js';
 import { attachLiveDisplay } from '../utils/liveDisplay.js';
 import { InterruptManager } from '../utils/InterruptManager.js';
-import { loadConfig, resolvePipeline } from '../utils/config.js';
+import { loadConfig, resolvePipeline, getPipelineForRole } from '../utils/config.js';
 
 export async function commandPlan(
   idea: string,
@@ -11,7 +11,6 @@ export async function commandPlan(
 ): Promise<void> {
   const projectPath = process.cwd();
   const config = await loadConfig(projectPath);
-  const pipeline = resolvePipeline(config.pipeline ?? []);
 
   const bus = new EventBus();
   if (options.watch !== false) attachLiveDisplay(bus);
@@ -24,28 +23,42 @@ export async function commandPlan(
   }
 
   const router = createLLMRouterFromConfig(config.llm, bus);
+
+  // 파이프라인 구성: config에 명시된 것이 있으면 사용, 없으면 사용자 역할 기반
+  const orchestrator_temp = new Orchestrator(router, { projectPath }, bus);
+  const state = await orchestrator_temp.getState();
+  if (!state) {
+    printError('프로젝트가 초기화되지 않았습니다. spex init <project-name>을 먼저 실행하세요.');
+    process.exit(1);
+  }
+
+  const userRole = state.userRole ?? 'planner';
+  const pipelineSteps = config.pipeline ?? getPipelineForRole(userRole);
+  const pipeline = resolvePipeline(pipelineSteps);
+
+  printInfo(`사용자 역할: ${UserRoleLabel[userRole]}`);
+
   const orchestrator = new Orchestrator(
     router,
-    { projectPath, readOnly: config.safeMode, stream: true, pipeline },
+    { projectPath, readOnly: config.safeMode, stream: true, pipeline, sources: config.sources },
     bus,
     interruptMgr
   );
 
-  let state = await orchestrator.getState();
-  if (!state) {
-    printError('프로젝트가 초기화되지 않았습니다. mlc init <project-name>을 먼저 실행하세요.');
+  if (idea) await orchestrator.initProject(state.projectName, idea, userRole);
+
+  if (!options.file) {
+    printError('기획서 파일을 지정해주세요. --file <기획서 경로>');
+    printInfo('예시: spex plan --file spec.md');
     process.exit(1);
   }
-  if (idea) state = await orchestrator.initProject(state.projectName, idea);
 
-  if (options.file) {
-    const files = options.file.split(',').map((f) => f.trim());
-    await orchestrator.loadDocuments(files).catch((err: unknown) => {
-      printError(String(err));
-      process.exit(1);
-    });
-    console.log(`  문서 로드 완료: ${files.join(', ')}`);
-  }
+  const files = options.file.split(',').map((f) => f.trim());
+  await orchestrator.loadDocuments(files).catch((err: unknown) => {
+    printError(String(err));
+    process.exit(1);
+  });
+  console.log(`  문서 로드 완료: ${files.join(', ')}`);
 
   // 파이프라인 전체 실행
   const allChanges: any[] = [];
@@ -70,7 +83,6 @@ export async function commandPlan(
 
   if (confirm) {
     await applyAndReport(orchestrator, allChanges);
-    console.log('\n다음 단계: mlc run  (개별 스텝 재실행)');
   }
 }
 

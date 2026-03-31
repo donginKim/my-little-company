@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 
 async function makeTempDir(): Promise<string> {
-  return fs.mkdtemp(path.join(os.tmpdir(), 'mlc-fs-test-'));
+  return fs.mkdtemp(path.join(os.tmpdir(), 'spex-fs-test-'));
 }
 
 describe('FileSystemAdapter', () => {

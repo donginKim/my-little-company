@@ -4,10 +4,10 @@ import type { FileChange } from '@mlc/core';
 export function printBanner(): void {
   console.log(
     chalk.cyan(`
-╔════════════════════════════════════╗
-║       My Little Company  v0.1      ║
-║   AI-powered solo dev studio       ║
-╚════════════════════════════════════╝
+╔════════════════════════════════════════╗
+║         SPEX (Spec Expert) v0.2        ║
+║   11번가 기획서 기반 AI 협업 도구       ║
+╚════════════════════════════════════════╝
 `)
   );
 }
@@ -71,7 +71,7 @@ export function printDiffs(changes: FileChange[]): void {
   }
 }
 
-export function printTaskList(tasks: Array<{ id: string; title: string; status: string }>): void {
+export function printTodoList(items: Array<{ id: string; title: string; part: string; priority: string; status: string }>): void {
   const statusIcon: Record<string, string> = {
     pending: chalk.gray('○'),
     in_progress: chalk.yellow('◐'),
@@ -79,9 +79,21 @@ export function printTaskList(tasks: Array<{ id: string; title: string; status: 
     skipped: chalk.dim('–'),
   };
 
-  console.log(`\n${chalk.bold('태스크 목록:')}`);
-  for (const task of tasks) {
-    const icon = statusIcon[task.status] ?? '?';
-    console.log(`  ${icon} ${chalk.bold(task.id)} - ${task.title} ${chalk.dim(`[${task.status}]`)}`);
+  const priorityColor: Record<string, (s: string) => string> = {
+    high: chalk.red,
+    medium: chalk.yellow,
+    low: chalk.gray,
+  };
+
+  console.log(`\n${chalk.bold('TODO 체크리스트:')}`);
+  for (const item of items) {
+    const icon = statusIcon[item.status] ?? '?';
+    const pColor = priorityColor[item.priority] ?? chalk.gray;
+    console.log(
+      `  ${icon} ${chalk.bold(item.id)} - ${item.title} ` +
+      chalk.dim(`[${item.part}]`) + ' ' +
+      pColor(`(${item.priority})`) + ' ' +
+      chalk.dim(`[${item.status}]`)
+    );
   }
 }

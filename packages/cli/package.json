@@ -2,7 +2,7 @@
   "name": "@mlc/cli",
   "version": "0.1.0",
   "bin": {
-    "mlc": "./dist/index.js"
+    "spex": "./dist/index.js"
   },
   "scripts": {
     "build": "tsc",

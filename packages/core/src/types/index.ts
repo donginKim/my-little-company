@@ -39,19 +39,33 @@ export interface LLMRouterConfig {
 }
 
 export interface ProviderConfig {
-  type: 'openai' | 'anthropic' | 'ollama' | 'custom';
+  type: 'openai' | 'anthropic' | 'ollama' | 'gemini' | 'custom';
   apiKey?: string;
   baseUrl?: string;
   defaultModel?: string;
 }
 
 // ============================================================
-// Role Types
+// User Role Types (사용자 역할)
 // ============================================================
 
-export type RoleName = 'pm' | 'architect' | 'developer' | 'reviewer' | 'qa';
+/** 사용자의 실제 역할 */
+export type UserRole = 'planner' | 'developer' | 'designer';
 
-/** 역할별 LLM 할당 및 파라미터 설정 (하위 호환용) */
+/** 사용자 역할 한글 매핑 */
+export const UserRoleLabel: Record<UserRole, string> = {
+  planner: '기획자',
+  developer: '개발자',
+  designer: '디자이너',
+};
+
+// ============================================================
+// AI Role Types (AI 역할)
+// ============================================================
+
+export type RoleName = 'spec-reviewer' | 'dev-checklist' | 'design-advisor' | 'code-impact-analyzer';
+
+/** 역할별 LLM 할당 및 파라미터 설정 */
 export interface RoleSettings {
   provider?: string;
   model?: string;
@@ -60,6 +74,22 @@ export interface RoleSettings {
 }
 
 export type RoleSettingsMap = Partial<Record<RoleName, RoleSettings>>;
+
+// ============================================================
+// Source Code Types (소스코드 연동)
+// ============================================================
+
+/** 로컬 소스코드 저장소 설정 */
+export interface SourceConfig {
+  /** 소스 이름 (참조용) */
+  name: string;
+  /** 로컬 경로 (clone된 repo 경로) */
+  path: string;
+  /** 포함할 파일 glob 패턴 */
+  include?: string[];
+  /** 제외할 파일 glob 패턴 */
+  exclude?: string[];
+}
 
 // ============================================================
 // Pipeline Types
@@ -72,12 +102,8 @@ export interface PipelineStep {
   model?: string;
   temperature?: number;
   maxTokens?: number;
-  /**
-   * developer 전용 출력 모드:
-   * - 'code'  (기본) : 소스 파일만
-   * - 'full'        : 소스 + 의존성 파일(package.json 등) + 실행 스크립트 + README setup
-   */
-  mode?: 'code' | 'full';
+  /** 이 스텝에서 참조할 소스 이름 목록 */
+  sources?: string[];
 }
 
 /** ID와 표시 레이블이 부여된 실행 가능한 스텝 */
@@ -121,7 +147,9 @@ export interface WorkflowState {
   projectName: string;
   projectPath: string;
   idea: string;
-  /** 사전 로드된 문서 목록 (mlc plan --file 로 로드) */
+  /** 사용자 역할 */
+  userRole: UserRole;
+  /** 사전 로드된 문서 목록 (spex plan --file 로 로드) */
   preloadedDocs?: Array<{ name: string; content: string }>;
   /** 완료된 스텝 ID 목록 (실행 순서 보장) */
   completedStepIds: string[];
@@ -152,18 +180,19 @@ export interface ApplyResult {
 // Task Types (Architect output)
 // ============================================================
 
-export interface Task {
+/** 기획서 기반 TODO 항목 */
+export interface TodoItem {
   id: string;
   title: string;
   description: string;
-  role: RoleName;
-  dependencies: string[];
+  /** 담당 파트 (예: '프론트엔드', '백엔드', '디자인', 'QA' 등) */
+  part: string;
+  priority: 'high' | 'medium' | 'low';
   status: 'pending' | 'in_progress' | 'done' | 'skipped';
-  artifacts?: string[];
 }
 
-export interface TaskList {
+export interface TodoList {
   version: string;
   projectName: string;
-  tasks: Task[];
+  items: TodoItem[];
 }

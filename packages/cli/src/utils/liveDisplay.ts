@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import type { EventBus, MlcEvent, RoleName } from '@mlc/core';
+import type { EventBus, SpexEvent, RoleName } from '@mlc/core';
 
 // ──────────────────────────────────────────────
 // 역할 프로필
@@ -10,12 +10,10 @@ const ROLE_PROFILE: Record<string, {
   color: (s: string) => string;
   bg: (s: string) => string;
 }> = {
-  pm:        { name: 'PM',          color: chalk.magenta, bg: chalk.bgMagenta },
-  architect: { name: 'Architect',   color: chalk.blue,    bg: chalk.bgBlue    },
-  developer: { name: 'Developer',   color: chalk.green,   bg: chalk.bgGreen   },
-  reviewer:  { name: 'Reviewer',    color: chalk.yellow,  bg: chalk.bgYellow  },
-  qa:        { name: 'QA',          color: chalk.cyan,    bg: chalk.bgCyan    },
-  unknown:   { name: 'AI',          color: chalk.gray,    bg: chalk.bgGray    },
+  'spec-reviewer':  { name: '기획서 검토',     color: chalk.magenta, bg: chalk.bgMagenta },
+  'dev-checklist':  { name: '개발 체크리스트', color: chalk.blue,    bg: chalk.bgBlue    },
+  'design-advisor': { name: '디자인 조언',     color: chalk.green,   bg: chalk.bgGreen   },
+  unknown:          { name: 'AI',              color: chalk.gray,    bg: chalk.bgGray    },
 };
 
 const BUBBLE_WIDTH = 64;
@@ -48,11 +46,11 @@ export class LiveDisplay {
   }
 
   start(): void {
-    this.bus.subscribe((event: MlcEvent) => this.handle(event));
+    this.bus.subscribe((event: SpexEvent) => this.handle(event));
     this.printChatHeader();
   }
 
-  private handle(event: MlcEvent): void {
+  private handle(event: SpexEvent): void {
     switch (event.type) {
       case 'role:start':       this.onRoleStart(event.role, event.stepLabel); break;
       case 'llm:request':      this.onRequest(event.role, event.stepId, event.provider, event.model); break;
@@ -69,7 +67,7 @@ export class LiveDisplay {
 
   private printChatHeader(): void {
     console.log('');
-    console.log(chalk.bold.bgCyan.black('  My Little Company  '));
+    console.log(chalk.bold.bgCyan.black('  SPEX  '));
     console.log(chalk.dim('─'.repeat(70)));
     console.log('');
   }

@@ -122,7 +122,7 @@ export class FileSystemAdapter {
 
     const entries = await fs.readdir(dir, { withFileTypes: true });
     const filtered = entries.filter(
-      (e) => !['node_modules', '.git', '.mlc', 'dist'].includes(e.name)
+      (e) => !['node_modules', '.git', '.spex', 'dist'].includes(e.name)
     );
 
     for (let i = 0; i < filtered.length; i++) {

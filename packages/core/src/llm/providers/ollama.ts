@@ -2,13 +2,14 @@ import type { ILLMProvider, LLMMessage, LLMOptions, LLMResponse, ProviderConfig 
 
 export class OllamaProvider implements ILLMProvider {
   readonly name = 'ollama';
-  readonly defaultModel = 'llama3';
+  readonly defaultModel: string;
 
   private baseUrl: string;
   private config: ProviderConfig;
 
   constructor(config: ProviderConfig) {
     this.config = config;
+    this.defaultModel = config.defaultModel ?? 'llama3';
     this.baseUrl = config.baseUrl ?? 'http://localhost:11434';
   }
 
@@ -24,6 +25,7 @@ export class OllamaProvider implements ILLMProvider {
         options: {
           temperature: options?.temperature ?? 0.7,
           num_predict: options?.maxTokens ?? 4096,
+          num_ctx: 32768,
         },
         stream: false,
       }),
@@ -57,6 +59,7 @@ export class OllamaProvider implements ILLMProvider {
         options: {
           temperature: options?.temperature ?? 0.7,
           num_predict: options?.maxTokens ?? 4096,
+          num_ctx: 32768,
         },
         stream: true,
       }),

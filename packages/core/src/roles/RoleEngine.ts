@@ -10,18 +10,14 @@ export interface RoleConfig {
     maxTokens?: number;
   };
   stream?: boolean;
-  /** 파이프라인 스텝 ID (예: "pm-1", "developer-2") */
+  /** 파이프라인 스텝 ID (예: "spec-reviewer-1", "arch-advisor-1") */
   stepId?: string;
-  /** 화면 표시 레이블 (예: "PM", "PM (1/2)") */
+  /** 화면 표시 레이블 (예: "기획서 검토", "아키텍처 조언") */
   stepLabel?: string;
   /** 같은 역할 내 몇 번째 인스턴스 (1-based). 1이면 첫 번째 */
   instanceIndex?: number;
   /** 같은 역할의 총 인스턴스 수 */
   totalInstances?: number;
-  /** 사전 로드된 문서가 있을 때 true → PM이 검수 모드로 동작 */
-  isDocReview?: boolean;
-  /** developer 전용: 'code'(기본) | 'full'(의존성+스크립트 포함) */
-  mode?: 'code' | 'full';
 }
 
 /**
@@ -52,9 +48,11 @@ export abstract class BaseRole {
 
     this.bus?.publish({ type: 'role:start', role: this.roleName, stepId, stepLabel });
 
+    const langDirective = `[언어 규칙] 반드시 모든 응답을 한국어(Korean)로 작성하라. 영어로 응답하지 마라. 제목, 설명, 분석, 목록, 요약 등 모든 텍스트는 한국어로 작성한다. 코드 블록 내부의 소스코드와 기술 약어(API, URL, JSON 등)만 영문을 허용한다.\n\n`;
+
     const messages: LLMMessage[] = [
-      { role: 'system', content: this.buildSystemPrompt() },
-      { role: 'user',   content: this.buildUserPrompt(context) },
+      { role: 'system', content: langDirective + this.buildSystemPrompt() },
+      { role: 'user',   content: this.buildUserPrompt(context) + '\n\n반드시 한국어로 답변해주세요.' },
     ];
 
     const callOptions = {

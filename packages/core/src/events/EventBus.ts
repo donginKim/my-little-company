@@ -5,7 +5,7 @@ import type { RoleName } from '../types/index.js';
 // 이벤트 타입 정의
 // ──────────────────────────────────────────────
 
-export type MlcEvent =
+export type SpexEvent =
   | { type: 'role:start';    role: RoleName; stepId: string; stepLabel: string }
   | { type: 'role:complete'; role: RoleName; stepId: string; stepLabel: string; summary: string }
   | { type: 'role:error';    role: RoleName; stepId: string; error: string }
@@ -18,7 +18,7 @@ export type MlcEvent =
   | { type: 'ceo:checkpoint'; nextStepId: string; nextLabel: string }
   | { type: 'pipeline:abort' };
 
-export type MlcEventType = MlcEvent['type'];
+export type SpexEventType = SpexEvent['type'];
 
 // ──────────────────────────────────────────────
 // EventBus
@@ -26,18 +26,18 @@ export type MlcEventType = MlcEvent['type'];
 
 export class EventBus extends EventEmitter {
   /** 이벤트 발행 */
-  publish(payload: MlcEvent): void {
-    this.emit('mlc', payload);
+  publish(payload: SpexEvent): void {
+    this.emit('spex', payload);
   }
 
   /** 이벤트 구독 */
-  subscribe(listener: (payload: MlcEvent) => void): this {
-    return this.on('mlc', listener);
+  subscribe(listener: (payload: SpexEvent) => void): this {
+    return this.on('spex', listener);
   }
 
   /** 구독 해제 */
-  unsubscribe(listener: (payload: MlcEvent) => void): this {
-    return this.off('mlc', listener);
+  unsubscribe(listener: (payload: SpexEvent) => void): this {
+    return this.off('spex', listener);
   }
 }
 

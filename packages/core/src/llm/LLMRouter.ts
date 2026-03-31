@@ -11,6 +11,7 @@ import type { EventBus } from '../events/EventBus.js';
 import { AnthropicProvider } from './providers/anthropic.js';
 import { OllamaProvider } from './providers/ollama.js';
 import { OpenAIProvider } from './providers/openai.js';
+import { GeminiProvider } from './providers/gemini.js';
 
 export interface RouterCallOptions extends LLMOptions {
   provider?: string;
@@ -140,6 +141,7 @@ export class LLMRouter {
       case 'openai':    return new OpenAIProvider(config);
       case 'anthropic': return new AnthropicProvider(config);
       case 'ollama':    return new OllamaProvider(config);
+      case 'gemini':    return new GeminiProvider(config);
       default:          return null;
     }
   }
@@ -153,6 +155,7 @@ export function createAutoLLMRouter(bus?: EventBus): LLMRouter {
   const providers: Record<string, ProviderConfig> = {};
   if (process.env.OPENAI_API_KEY)    providers['openai']    = { type: 'openai' };
   if (process.env.ANTHROPIC_API_KEY) providers['anthropic'] = { type: 'anthropic' };
+  if (process.env.GEMINI_API_KEY)    providers['gemini']    = { type: 'gemini' };
   providers['ollama'] = { type: 'ollama' };
 
   const defaultProvider =

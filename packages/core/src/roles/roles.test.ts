@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PMRole } from './PMRole.js';
-import { ArchitectRole } from './ArchitectRole.js';
-import { DeveloperRole } from './DeveloperRole.js';
-import { ReviewerRole } from './ReviewerRole.js';
+import { SpecReviewerRole } from './SpecReviewerRole.js';
+import { DevChecklistRole } from './DevChecklistRole.js';
+import { DesignAdvisorRole } from './DesignAdvisorRole.js';
 import { LLMRouter } from '../llm/LLMRouter.js';
 import type { ILLMProvider } from '../types/index.js';
 
@@ -24,63 +23,34 @@ function makeRouter(responseText: string): LLMRouter {
 }
 
 // ──────────────────────────────────────────────
-// PMRole
+// SpecReviewerRole
 // ──────────────────────────────────────────────
 
-describe('PMRole', () => {
-  it('PRD.md 아티팩트를 생성한다', async () => {
-    const prd = '# PRD\n\n## 개요\n투두 앱입니다.';
-    const role = new PMRole(makeRouter(prd), { stream: false });
-    const output = await role.execute('투두 앱 아이디어');
+describe('SpecReviewerRole', () => {
+  const REVIEW_RESPONSE = `
+기획서 검토 결과입니다.
 
-    expect(output.role).toBe('pm');
-    expect(output.artifacts).toHaveLength(1);
-    expect(output.artifacts[0].path).toBe('docs/PRD.md');
-    expect(output.artifacts[0].type).toBe('markdown');
-    expect(output.artifacts[0].content).toContain('# PRD');
-  });
+\`\`\`markdown:docs/spec-review.md
+# 기획서 검토 보고서
 
-  it('summary는 응답 첫 단락을 기반으로 한다', async () => {
-    const role = new PMRole(makeRouter('## 개요\n앱 설명'), { stream: false });
-    const output = await role.execute('아이디어');
-    expect(output.summary).toBeTruthy();
-    expect(output.summary.length).toBeGreaterThan(0);
-  });
+## 검토 결과
+기획서의 완성도가 높습니다.
 
-  it('metadata에 타임스탬프가 포함된다', async () => {
-    const role = new PMRole(makeRouter('# PRD'), { stream: false });
-    const output = await role.execute('아이디어');
-    expect(output.metadata.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  });
-});
-
-// ──────────────────────────────────────────────
-// ArchitectRole
-// ──────────────────────────────────────────────
-
-describe('ArchitectRole', () => {
-  const ARCH_RESPONSE = `
-시스템 아키텍처입니다.
-
-\`\`\`markdown
-# Architecture
-
-## 기술 스택
-- React + TypeScript
-- Node.js
+## 보완 필요 사항
+- 예외 케이스 추가 필요
 \`\`\`
 
-\`\`\`json
+\`\`\`json:todo-checklist.json
 {
   "version": "1.0",
-  "projectName": "todo-app",
-  "tasks": [
+  "projectName": "test-app",
+  "items": [
     {
-      "id": "task-001",
-      "title": "TodoList 컴포넌트 구현",
-      "description": "기본 리스트 UI 구현",
-      "role": "developer",
-      "dependencies": [],
+      "id": "todo-001",
+      "title": "로그인 화면 구현",
+      "description": "기획서 기반 로그인 UI 구현",
+      "part": "프론트엔드",
+      "priority": "high",
       "status": "pending"
     }
   ]
@@ -88,128 +58,110 @@ describe('ArchitectRole', () => {
 \`\`\`
   `.trim();
 
-  it('architecture.md와 tasks.json 아티팩트를 생성한다', async () => {
-    const role = new ArchitectRole(makeRouter(ARCH_RESPONSE), { stream: false });
-    const output = await role.execute('PRD 내용');
+  it('spec-review.md와 todo-checklist.json 아티팩트를 생성한다', async () => {
+    const role = new SpecReviewerRole(makeRouter(REVIEW_RESPONSE), { stream: false });
+    const output = await role.execute('기획서 내용');
 
     const paths = output.artifacts.map((a) => a.path);
-    expect(paths).toContain('docs/architecture.md');
-    expect(paths).toContain('.mlc/tasks.json');
+    expect(paths).toContain('docs/spec-review.md');
+    expect(paths).toContain('.spex/todo-checklist.json');
   });
 
-  it('tasks.json 아티팩트는 유효한 JSON이다', async () => {
-    const role = new ArchitectRole(makeRouter(ARCH_RESPONSE), { stream: false });
-    const output = await role.execute('PRD 내용');
+  it('todo-checklist.json은 유효한 JSON이다', async () => {
+    const role = new SpecReviewerRole(makeRouter(REVIEW_RESPONSE), { stream: false });
+    const output = await role.execute('기획서 내용');
 
-    const tasksArtifact = output.artifacts.find((a) => a.path === '.mlc/tasks.json');
-    expect(tasksArtifact).toBeDefined();
+    const todoArtifact = output.artifacts.find((a) => a.path === '.spex/todo-checklist.json');
+    expect(todoArtifact).toBeDefined();
 
-    const parsed = JSON.parse(tasksArtifact!.content);
-    expect(parsed.tasks).toBeInstanceOf(Array);
-    expect(parsed.tasks[0].id).toBe('task-001');
+    const parsed = JSON.parse(todoArtifact!.content);
+    expect(parsed.items).toBeInstanceOf(Array);
+    expect(parsed.items[0].id).toBe('todo-001');
+    expect(parsed.items[0].part).toBe('프론트엔드');
   });
 
-  it('JSON 블록이 없어도 architecture.md는 생성된다', async () => {
-    const noJson = '# Architecture\n\n## 스택\nReact';
-    const role = new ArchitectRole(makeRouter(noJson), { stream: false });
-    const output = await role.execute('PRD');
-
-    const arch = output.artifacts.find((a) => a.path === 'docs/architecture.md');
-    expect(arch).toBeDefined();
-    expect(arch!.content).toContain('Architecture');
+  it('roleName은 spec-reviewer이다', async () => {
+    const role = new SpecReviewerRole(makeRouter('테스트'), { stream: false });
+    const output = await role.execute('테스트');
+    expect(output.role).toBe('spec-reviewer');
   });
 });
 
 // ──────────────────────────────────────────────
-// DeveloperRole
+// DevChecklistRole
 // ──────────────────────────────────────────────
 
-describe('DeveloperRole', () => {
-  const CODE_RESPONSE = `
-코드를 작성하겠습니다.
+describe('DevChecklistRole', () => {
+  const CHECKLIST_RESPONSE = `
+\`\`\`markdown:docs/dev-checklist.md
+# 개발 체크리스트
 
-\`\`\`typescript:src/components/TodoList.tsx
-import React from 'react';
+## 프론트엔드 개발 항목
+- 상품 목록 페이지 개발
+- 상품 상세 페이지 개발
 
-export function TodoList() {
-  return <div>Todo</div>;
-}
+## 백엔드 개발 항목
+- 상품 조회 API 개발
 \`\`\`
 
-\`\`\`typescript:src/types.ts
-export interface Todo {
-  id: string;
-  title: string;
-  done: boolean;
+\`\`\`json:dev-checklist.json
+{
+  "version": "1.0",
+  "projectName": "test",
+  "items": [
+    { "id": "dev-001", "title": "상품 목록 페이지", "description": "구현", "part": "프론트엔드", "priority": "high", "status": "pending" }
+  ]
 }
 \`\`\`
   `.trim();
 
-  it('lang:path 형식으로 여러 코드 파일을 파싱한다', async () => {
-    const role = new DeveloperRole(makeRouter(CODE_RESPONSE), { stream: false });
-    const output = await role.execute('아키텍처 내용');
+  it('dev-checklist.md와 dev-checklist.json 아티팩트를 생성한다', async () => {
+    const role = new DevChecklistRole(makeRouter(CHECKLIST_RESPONSE), { stream: false });
+    const output = await role.execute('기획서 내용');
 
-    expect(output.artifacts).toHaveLength(2);
-    expect(output.artifacts[0].path).toBe('src/components/TodoList.tsx');
-    expect(output.artifacts[1].path).toBe('src/types.ts');
-    expect(output.artifacts[0].type).toBe('code');
+    const paths = output.artifacts.map((a) => a.path);
+    expect(paths).toContain('docs/dev-checklist.md');
+    expect(paths).toContain('.spex/dev-checklist.json');
   });
 
-  it('태스크가 설정된 경우 아티팩트 경로를 폴백으로 사용한다', async () => {
-    const role = new DeveloperRole(makeRouter('코드 내용 (블록 없음)'), { stream: false });
-    role.setTask({
-      id: 'task-001',
-      title: '구현',
-      description: '...',
-      role: 'developer',
-      dependencies: [],
-      status: 'pending',
-      artifacts: ['src/index.ts'],
-    });
-
-    const output = await role.execute('컨텍스트');
-    expect(output.artifacts[0].path).toBe('src/index.ts');
+  it('마크다운 블록이 없으면 전체 응답을 저장한다', async () => {
+    const raw = '# 개발 체크리스트\n상품 목록 페이지 구현';
+    const role = new DevChecklistRole(makeRouter(raw), { stream: false });
+    const output = await role.execute('기획서');
+    expect(output.artifacts[0].content).toContain('# 개발 체크리스트');
   });
 });
 
 // ──────────────────────────────────────────────
-// ReviewerRole
+// DesignAdvisorRole
 // ──────────────────────────────────────────────
 
-describe('ReviewerRole', () => {
-  const REVIEW_RESPONSE = `
-\`\`\`markdown
-# 코드 리뷰 보고서
+describe('DesignAdvisorRole', () => {
+  const DESIGN_RESPONSE = `
+\`\`\`markdown:docs/design-advice.md
+# 디자인 조언 보고서
 
-## 요약
-전반적으로 양호합니다.
+## 디자인 방향성
+미니멀한 디자인을 추천합니다.
 
-## 이슈
-### 🔴 Critical
-없음
-
-### 🟡 Warning
-- 에러 처리 추가 필요
-
-## 긍정적인 점
-- 코드 구조가 명확합니다
+## 참고 레퍼런스
+- Material Design
 \`\`\`
   `.trim();
 
-  it('review.md 아티팩트를 생성한다', async () => {
-    const role = new ReviewerRole(makeRouter(REVIEW_RESPONSE), { stream: false });
-    const output = await role.execute('코드 내용');
+  it('design-advice.md 아티팩트를 생성한다', async () => {
+    const role = new DesignAdvisorRole(makeRouter(DESIGN_RESPONSE), { stream: false });
+    const output = await role.execute('기획서 내용');
 
     expect(output.artifacts).toHaveLength(1);
-    expect(output.artifacts[0].path).toBe('docs/review.md');
-    expect(output.artifacts[0].content).toContain('코드 리뷰 보고서');
+    expect(output.artifacts[0].path).toBe('docs/design-advice.md');
+    expect(output.artifacts[0].content).toContain('디자인 조언 보고서');
   });
 
-  it('마크다운 블록이 없으면 전체 응답을 review.md로 저장한다', async () => {
-    const raw = '# 리뷰\n문제 없음';
-    const role = new ReviewerRole(makeRouter(raw), { stream: false });
-    const output = await role.execute('코드');
-
-    expect(output.artifacts[0].content).toContain('# 리뷰');
+  it('마크다운 블록이 없으면 전체 응답을 저장한다', async () => {
+    const raw = '# 디자인\n심플한 UI를 추천합니다';
+    const role = new DesignAdvisorRole(makeRouter(raw), { stream: false });
+    const output = await role.execute('기획서');
+    expect(output.artifacts[0].content).toContain('# 디자인');
   });
 });

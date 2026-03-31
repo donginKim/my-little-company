@@ -10,21 +10,19 @@
         "type": "openai",
         "defaultModel": "gpt-4o"
       },
-      "openai-mini": {
-        "type": "openai",
-        "defaultModel": "gpt-4o-mini"
-      },
       "ollama": {
         "type": "ollama",
         "baseUrl": "http://localhost:11434",
         "defaultModel": "llama3"
-      },
-      "ollama-codellama": {
-        "type": "ollama",
-        "baseUrl": "http://localhost:11434",
-        "defaultModel": "codellama"
       }
     }
   },
+  "pipeline": [
+    {
+      "role": "spec-reviewer",
+      "temperature": 0.7,
+      "maxTokens": 8192
+    }
+  ],
   "safeMode": false
 }

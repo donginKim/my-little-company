@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 
 async function makeTempDir(): Promise<string> {
-  return fs.mkdtemp(path.join(os.tmpdir(), 'mlc-test-'));
+  return fs.mkdtemp(path.join(os.tmpdir(), 'spex-test-'));
 }
 
 describe('ContextManager', () => {
@@ -49,7 +49,7 @@ describe('ContextManager', () => {
     await ctx.initState('test', 'idea');
 
     const output = {
-      role: 'pm' as const,
+      role: 'spec-reviewer' as const,
       artifacts: [{ type: 'markdown' as const, path: 'docs/PRD.md', content: '# PRD' }],
       summary: '요약',
       metadata: { timestamp: new Date().toISOString(), model: 'test', provider: 'test' },
@@ -63,7 +63,7 @@ describe('ContextManager', () => {
   it('buildContext는 이전 스텝 아티팩트를 포함한 문자열을 반환한다', async () => {
     await ctx.initState('my-app', '투두 앱');
     const output = {
-      role: 'pm' as const,
+      role: 'spec-reviewer' as const,
       artifacts: [{ type: 'markdown' as const, path: 'docs/PRD.md', content: '# PRD 내용' }],
       summary: '요약',
       metadata: { timestamp: new Date().toISOString(), model: 'test', provider: 'test' },
@@ -79,7 +79,7 @@ describe('ContextManager', () => {
   it('buildContext에 upToStepId를 넘기면 해당 스텝 이전까지만 포함한다', async () => {
     await ctx.initState('my-app', '투두 앱');
     const pmOutput = {
-      role: 'pm' as const,
+      role: 'spec-reviewer' as const,
       artifacts: [{ type: 'markdown' as const, path: 'docs/PRD.md', content: '# PRD 내용' }],
       summary: '요약',
       metadata: { timestamp: new Date().toISOString(), model: 'test', provider: 'test' },
@@ -94,7 +94,7 @@ describe('ContextManager', () => {
   it('CEO 노트가 컨텍스트에 포함된다', async () => {
     await ctx.initState('my-app', '투두 앱');
     const output = {
-      role: 'pm' as const,
+      role: 'spec-reviewer' as const,
       artifacts: [],
       summary: '요약',
       metadata: { timestamp: new Date().toISOString(), model: 'test', provider: 'test' },
@@ -107,6 +107,6 @@ describe('ContextManager', () => {
   });
 
   it('초기화되지 않은 프로젝트에서 updateStep은 오류를 던진다', async () => {
-    await expect(ctx.updateStep('pm-1')).rejects.toThrow('mlc init');
+    await expect(ctx.updateStep('pm-1')).rejects.toThrow('spex init');
   });
 });

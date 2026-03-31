@@ -4,14 +4,14 @@ export function getDashboardHtml(_port: number): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My Little Company</title>
+<title>SPEX - Spec Expert</title>
 <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
   --bg:#0d0d1a;--sidebar:#12122a;--card:#1a1a38;--border:#252550;
   --text:#d8d8f0;--dim:#6868a0;--accent:#5555ff;
-  --pm:#b050b0;--arch:#4070ff;--dev:#40b040;--rev:#b09030;--qa:#30b0b0;--ceo:#ffffff;
+  --spec-rev:#b050b0;--dev-chk:#4070ff;--design-adv:#40b040;--code-impact:#e08030;--ceo:#ffffff;
   --ok:#40c060;--warn:#c09030;--err:#c04040;
 }
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;font-size:13px}
@@ -80,16 +80,14 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .bub-body{background:var(--card);border:1px solid var(--border);border-radius:2px 12px 12px 12px;padding:10px 14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow-y:auto}
 .bub-body.streaming::after{content:'\\25ae';animation:blink .7s infinite}
 .from-ceo .bub-body{background:#1c1c1c;border-radius:12px 2px 12px 12px;border-color:#444}
-[data-role=pm]        .bub-name{color:var(--pm)}
-[data-role=architect] .bub-name{color:var(--arch)}
-[data-role=developer] .bub-name{color:var(--dev)}
-[data-role=reviewer]  .bub-name{color:var(--rev)}
-[data-role=qa]        .bub-name{color:var(--qa)}
-[data-role=pm]        .bub-body{border-left:3px solid var(--pm)}
-[data-role=architect] .bub-body{border-left:3px solid var(--arch)}
-[data-role=developer] .bub-body{border-left:3px solid var(--dev)}
-[data-role=reviewer]  .bub-body{border-left:3px solid var(--rev)}
-[data-role=qa]        .bub-body{border-left:3px solid var(--qa)}
+[data-role=spec-reviewer]  .bub-name{color:var(--spec-rev)}
+[data-role=dev-checklist]   .bub-name{color:var(--dev-chk)}
+[data-role=design-advisor] .bub-name{color:var(--design-adv)}
+[data-role=code-impact-analyzer] .bub-name{color:var(--code-impact)}
+[data-role=spec-reviewer]  .bub-body{border-left:3px solid var(--spec-rev)}
+[data-role=dev-checklist]   .bub-body{border-left:3px solid var(--dev-chk)}
+[data-role=design-advisor] .bub-body{border-left:3px solid var(--design-adv)}
+[data-role=code-impact-analyzer] .bub-body{border-left:3px solid var(--code-impact)}
 
 /* Artifacts */
 .art-grid{display:flex;flex-direction:column;gap:14px}
@@ -161,6 +159,19 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 16px;font-size:13px;z-index:200;opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none}
 .toast.show{opacity:1;transform:translateY(0)}
 
+/* Doc input */
+.doc-tabs{display:flex;gap:2px;margin-bottom:12px;border-bottom:1px solid var(--border)}
+.doc-tab{font-size:12px;padding:6px 14px;cursor:pointer;color:var(--dim);border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
+.doc-tab.active{color:#fff;border-bottom-color:var(--accent)}
+.doc-pane{display:none}.doc-pane.active{display:block}
+.drop-zone{border:2px dashed var(--border);border-radius:8px;padding:30px;text-align:center;color:var(--dim);cursor:pointer;transition:.2s}
+.drop-zone.drag-over{border-color:var(--accent);background:rgba(85,85,255,.08)}
+.drop-zone input[type=file]{display:none}
+.doc-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.doc-item{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12px}
+.doc-item .doc-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-item .doc-remove{color:var(--err);cursor:pointer;font-size:14px;background:none;border:none;padding:0 4px}
+
 /* Empty */
 .empty{color:var(--dim);text-align:center;padding:50px 20px}
 
@@ -196,7 +207,7 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 <body>
 
 <header>
-  <h1>My Little Company</h1>
+  <h1>SPEX</h1>
   <span id="proj-badge">&#8212;</span>
   <span id="conn-dot"></span>
 </header>
@@ -214,7 +225,7 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 <div class="layout">
   <aside>
     <div class="sb-section">
-      <div class="sb-title">Pipeline</div>
+      <div class="sb-title">파이프라인</div>
       <div id="pipeline-list"></div>
     </div>
     <div class="sb-note">
@@ -228,7 +239,7 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
     <div class="tabs">
       <div class="tab active" data-tab="chat">&#45824;&#54868;</div>
       <div class="tab" data-tab="artifacts">&#49328;&#52636;&#47932;</div>
-      <div class="tab" data-tab="tasks">&#53468;&#49828;&#53356;</div>
+      <div class="tab" data-tab="tasks">TODO</div>
       <div class="tab" data-tab="notes">CEO &#45432;&#53944;</div>
       <div class="tab" data-tab="config">&#49444;&#51221;</div>
     </div>
@@ -265,6 +276,16 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
             </div>
           </div>
           <div class="cfg-card">
+            <div class="cfg-card-hd">
+              <span>소스코드 연동</span>
+              <button class="btn btn-ghost btn-sm" onclick="addSource()">+ 소스 추가</button>
+            </div>
+            <div class="cfg-body">
+              <div id="cfg-sources" style="display:flex;flex-direction:column;gap:8px"></div>
+              <div style="font-size:11px;color:var(--dim);margin-top:6px">로컬 clone된 소스코드 경로와 포함할 파일 패턴을 설정합니다. 파이프라인 스텝에서 sources로 참조할 수 있습니다.</div>
+            </div>
+          </div>
+          <div class="cfg-card">
             <div class="cfg-card-hd">기타</div>
             <div class="cfg-body">
               <div class="cfg-field">
@@ -291,7 +312,7 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
     <div id="changes-list"></div>
     <div class="changes-actions">
       <button class="btn btn-ghost" onclick="resolveChanges('reject')">건너뛰기</button>
-      <button class="btn btn-green" onclick="resolveChanges('apply')">Apply &#10003;</button>
+      <button class="btn btn-green" onclick="resolveChanges('apply')">적용 &#10003;</button>
     </div>
   </div>
 </div>
@@ -323,24 +344,57 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 
 <!-- New project modal -->
 <div class="modal-overlay" id="newproject-overlay">
-  <div class="modal">
+  <div class="modal" style="max-width:640px">
     <h3>새 프로젝트 시작</h3>
-    <p>프로젝트 이름과 아이디어를 입력하면 파이프라인이 시작됩니다.</p>
     <div style="margin-bottom:10px">
       <label style="font-size:11px;color:var(--dim);display:block;margin-bottom:4px">프로젝트 이름</label>
-      <input id="np-name" type="text" placeholder="my-app" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:13px;outline:none" />
+      <input id="np-name" type="text" placeholder="my-project" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:13px;outline:none" />
+    </div>
+    <div style="margin-bottom:10px">
+      <label style="font-size:11px;color:var(--dim);display:block;margin-bottom:4px">프로젝트 설명</label>
+      <input id="np-idea" type="text" placeholder="프로젝트에 대한 간단한 설명" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:13px;outline:none" />
     </div>
     <div style="margin-bottom:14px">
-      <label style="font-size:11px;color:var(--dim);display:block;margin-bottom:4px">&#50500;&#51060;&#46356;&#50612;</label>
-      <textarea id="np-idea" placeholder="&#50612;&#46500; &#50545;&#51012; &#47564;&#46308;&#44256; &#49910;&#51008;&#51648; &#49444;&#47749;&#54616;&#49464;&#50836;&#8230;" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:9px 12px;font-size:13px;resize:vertical;min-height:100px;outline:none"></textarea>
+      <label style="font-size:11px;color:var(--dim);display:block;margin-bottom:8px">기획서 입력</label>
+      <div class="doc-tabs">
+        <button class="doc-tab active" data-doctab="upload" onclick="switchDocTab('upload')">파일 업로드</button>
+        <button class="doc-tab" data-doctab="paste" onclick="switchDocTab('paste')">직접 입력</button>
+        <button class="doc-tab" data-doctab="wiki" onclick="switchDocTab('wiki')">위키 URL</button>
+      </div>
+      <div class="doc-pane active" id="doc-upload-pane">
+        <div class="drop-zone" id="drop-zone">
+          파일을 드래그하거나 클릭하여 선택<br>
+          <span style="font-size:11px;margin-top:4px;display:inline-block">(.md, .txt 지원)</span>
+          <input type="file" id="np-file-input" accept=".md,.txt" multiple>
+        </div>
+      </div>
+      <div class="doc-pane" id="doc-paste-pane">
+        <textarea id="np-spec-text" placeholder="기획서 내용을 붙여넣으세요..." style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:9px 12px;font-size:13px;resize:vertical;min-height:150px;outline:none"></textarea>
+      </div>
+      <div class="doc-pane" id="doc-wiki-pane">
+        <div style="display:flex;gap:8px">
+          <input id="np-wiki-url" type="url" placeholder="https://wiki.11st.co.kr/..." style="flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:13px;outline:none" />
+          <button class="btn btn-ghost" onclick="fetchWikiDoc()">가져오기</button>
+        </div>
+        <div style="margin-top:6px">
+          <div style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--dim)" onclick="var el=document.getElementById('np-wiki-cookie-wrap');el.style.display=el.style.display==='none'?'block':'none'">
+            <span id="np-cookie-toggle">▶</span> 인증 쿠키 (로그인 필요 시)
+          </div>
+          <div id="np-wiki-cookie-wrap" style="display:none;margin-top:4px">
+            <input id="np-wiki-cookie" type="text" placeholder="브라우저 개발자도구 > Network > Cookie 헤더 값 붙여넣기" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 12px;font-size:12px;outline:none" />
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--dim);margin-top:6px">사내망 위키 URL을 입력하면 내용을 자동으로 가져옵니다</div>
+      </div>
+      <div class="doc-list" id="np-doc-list"></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
       <input type="checkbox" id="np-run-all" checked style="accent-color:var(--accent)">
-      <label for="np-run-all" style="font-size:12px;cursor:pointer">&#54028;&#51060;&#54532;&#46972;&#51064; &#48148;&#47196; &#49892;&#54665;</label>
+      <label for="np-run-all" style="font-size:12px;cursor:pointer">파이프라인 바로 실행</label>
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="document.getElementById('newproject-overlay').classList.remove('open')">취소</button>
-      <button class="btn btn-primary" onclick="confirmNewProject()">시작 &#9654;</button>
+      <button class="btn btn-primary" onclick="confirmNewProject()">시작</button>
     </div>
   </div>
 </div>
@@ -359,12 +413,62 @@ let notes      = [];
 let isRunning  = false;
 let activeTab  = 'chat';
 let streamingBubble = null;
+var pendingDocs = [];
+
+function switchDocTab(tabName) {
+  document.querySelectorAll('.doc-tab').forEach(function(t) { t.classList.remove('active'); });
+  document.querySelectorAll('.doc-pane').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelector('[data-doctab="' + tabName + '"]').classList.add('active');
+  document.getElementById('doc-' + tabName + '-pane').classList.add('active');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  readFiles(e.dataTransfer.files);
+}
+function readFiles(fileList) {
+  Array.from(fileList).forEach(function(file) {
+    var reader = new FileReader();
+    reader.onload = function() { pendingDocs.push({ name: file.name, content: reader.result }); renderDocList(); };
+    reader.readAsText(file);
+  });
+}
+function renderDocList() {
+  var el = document.getElementById('np-doc-list');
+  if (!pendingDocs.length) { el.innerHTML = ''; return; }
+  el.innerHTML = pendingDocs.map(function(d, i) {
+    var size = d.content.length > 1000 ? Math.round(d.content.length / 1000) + 'KB' : d.content.length + 'B';
+    return '<div class="doc-item"><span class="doc-name">' + esc(d.name) + ' (' + size + ')</span><button class="doc-remove" onclick="removeDoc(' + i + ')">x</button></div>';
+  }).join('');
+}
+function removeDoc(i) { pendingDocs.splice(i, 1); renderDocList(); }
+function fetchWikiDoc() {
+  var wurl = document.getElementById('np-wiki-url').value.trim();
+  if (!wurl) { toast('URL을 입력하세요'); return; }
+  var cookie = document.getElementById('np-wiki-cookie').value.trim();
+  var reqBody = { url: wurl };
+  if (cookie) { reqBody.headers = { Cookie: cookie }; }
+  toast('위키 문서 가져오는 중...');
+  fetch('/api/docs/fetch-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBody) })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.ok) { pendingDocs.push({ name: data.name, content: data.content }); renderDocList(); document.getElementById('np-wiki-url').value = ''; toast('위키 문서 가져오기 완료: ' + data.name); }
+      else { toast('가져오기 실패'); }
+    }).catch(function() { toast('URL 가져오기 실패 - 네트워크 또는 권한 확인'); });
+}
 
 // -------------------------------------------------
 // Init
 // -------------------------------------------------
 loadAll();
 connectSSE();
+
+// File upload listeners
+document.getElementById('drop-zone').addEventListener('click', function() { document.getElementById('np-file-input').click(); });
+document.getElementById('drop-zone').addEventListener('dragover', function(e) { e.preventDefault(); this.classList.add('drag-over'); });
+document.getElementById('drop-zone').addEventListener('dragleave', function() { this.classList.remove('drag-over'); });
+document.getElementById('drop-zone').addEventListener('drop', handleDrop);
+document.getElementById('np-file-input').addEventListener('change', function() { readFiles(this.files); });
 
 // -------------------------------------------------
 // Tabs
@@ -387,6 +491,11 @@ document.querySelectorAll('.tab').forEach(function(t) {
 function openNewProject() {
   document.getElementById('np-name').value = '';
   document.getElementById('np-idea').value = '';
+  document.getElementById('np-spec-text').value = '';
+  document.getElementById('np-wiki-url').value = '';
+  pendingDocs = [];
+  renderDocList();
+  switchDocTab('upload');
   document.getElementById('newproject-overlay').classList.add('open');
   setTimeout(function() { document.getElementById('np-name').focus(); }, 50);
 }
@@ -395,26 +504,20 @@ function confirmNewProject() {
   var name = document.getElementById('np-name').value.trim();
   var idea = document.getElementById('np-idea').value.trim();
   if (!name || !idea) { toast('프로젝트명과 아이디어를 입력하세요'); return; }
+  var specText = document.getElementById('np-spec-text').value.trim();
+  if (specText) pendingDocs.push({ name: 'spec-직접입력.md', content: specText });
+  if (!pendingDocs.length) { toast('기획서를 업로드하거나 입력해주세요'); return; }
   var runAll = document.getElementById('np-run-all').checked;
   document.getElementById('newproject-overlay').classList.remove('open');
-  post('/api/project/init', { projectName: name, idea: idea }).then(function() {
+  post('/api/project/init', { projectName: name, idea: idea, docs: pendingDocs }).then(function() {
     toast('프로젝트 생성 완료: ' + name);
+    pendingDocs = [];
     loadAll();
     if (runAll) setTimeout(function() { post('/api/run/start', { mode: 'all' }); }, 200);
   });
 }
 
 function validatePipelineAndRun(mode, stepRef) {
-  // Check: developer step exists without preceding architect step
-  var devIdx = pipeline.findIndex(function(s) { return s.role === 'developer'; });
-  if (devIdx >= 0) {
-    var hasArchBefore = pipeline.slice(0, devIdx).some(function(s) { return s.role === 'architect'; });
-    if (!hasArchBefore) {
-      toast('파이프라인에 architect 스텝이 developer 앞에 없습니다. 설정 탭에서 추가해주세요.');
-      return;
-    }
-  }
-  // Check: project initialized
   if (!appState) {
     toast('프로젝트가 초기화되지 않았습니다. + 새 프로젝트를 먼저 실행하세요.');
     return;
@@ -485,12 +588,12 @@ function loadAll() {
   return Promise.all([
     api('/api/state'),
     api('/api/pipeline'),
-    api('/api/tasks'),
+    api('/api/todo'),
     api('/api/notes')
   ]).then(function(results) {
     appState = results[0];
     pipeline = results[1] || [];
-    tasks    = (results[2] && results[2].tasks) ? results[2].tasks : [];
+    tasks    = (results[2] && results[2].items) ? results[2].items : [];
     notes    = results[3] || [];
     renderHeader();
     renderSidebar();
@@ -527,15 +630,6 @@ function renderSidebar() {
     row.addEventListener('click', function() {
       if (isRunning) return;
       var stepId = row.dataset.id;
-      var step = pipeline.find(function(s) { return s.id === stepId; });
-      if (step && step.role === 'developer') {
-        var stepIdx = pipeline.findIndex(function(s) { return s.id === stepId; });
-        var hasArchBefore = pipeline.slice(0, stepIdx).some(function(s) { return s.role === 'architect'; });
-        if (!hasArchBefore) {
-          toast('architect 스텝이 developer 앞에 없습니다. 설정 탭에서 추가해주세요.');
-          return;
-        }
-      }
       post('/api/run/start', { mode: 'next', stepRef: stepId });
     });
   });
@@ -614,7 +708,7 @@ function showChanges(changes) {
   var list = document.getElementById('changes-list');
   list.innerHTML = changes.map(function(c, i) {
     var badgeClass = { create: 'badge-create', modify: 'badge-modify', delete: 'badge-delete' }[c.changeType] || '';
-    var label = { create: 'NEW', modify: 'MOD', delete: 'DEL' }[c.changeType] || '?';
+    var label = { create: '신규', modify: '수정', delete: '삭제' }[c.changeType] || '?';
     var body = c.diff || c.preview || '';
     return '<div class="change-item">' +
       '<div class="change-item-hd" onclick="toggleChange(' + i + ')">' +
@@ -685,7 +779,7 @@ function renderArtifacts() {
   });
   if (!items.length) { el.innerHTML = '<div class="empty">\uc0b0\ucd9c\ubb3c \uc5c6\uc74c</div>'; return; }
   el.innerHTML = '<div class="art-grid">' + items.map(function(item) {
-    var roleColors = { pm: 'var(--pm)', architect: 'var(--arch)', developer: 'var(--dev)', reviewer: 'var(--rev)', qa: 'var(--qa)' };
+    var roleColors = { 'spec-reviewer': 'var(--spec-rev)', 'dev-checklist': 'var(--dev-chk)', 'design-advisor': 'var(--design-adv)', 'code-impact-analyzer': 'var(--code-impact)' };
     var rc = roleColors[item.role] || 'var(--dim)';
     return '<div class="art-card">' +
       '<div class="art-hd" onclick="toggleArt(this)">' +
@@ -712,15 +806,17 @@ function toggleArt(hd) {
 
 function renderTasks() {
   var el = document.getElementById('tasks');
-  if (!tasks.length) { el.innerHTML = '<div class="empty">\ud0dc\uc2a4\ud06c \uc5c6\uc74c</div>'; return; }
+  if (!tasks.length) { el.innerHTML = '<div class="empty">TODO 항목 없음</div>'; return; }
   var icon = { pending: '\u25cb', done: '\u2713', in_progress: '\u2026', skipped: '\u2014' };
+  var priColor = { high: 'var(--err)', medium: 'var(--warn)', low: 'var(--dim)' };
   el.innerHTML = '<div class="task-grid">' + tasks.map(function(t) {
+    var pc = priColor[t.priority] || 'var(--dim)';
     return '<div class="task-card">' +
       '<div class="t-icon ' + t.status + '">' + (icon[t.status] || '?') + '</div>' +
       '<div class="t-info">' +
         '<div class="t-title">' + esc(t.title) + '</div>' +
         '<div class="t-desc">' + esc(t.description) + '</div>' +
-        '<div class="t-id">' + esc(t.id) + '</div>' +
+        '<div class="t-id">' + esc(t.id) + ' · <span style="color:' + pc + '">' + esc(t.priority) + '</span> · ' + esc(t.part) + '</div>' +
       '</div>' +
     '</div>';
   }).join('') + '</div>';
@@ -883,6 +979,7 @@ function loadConfigParsed() {
     if (!cfgData.llm) cfgData.llm = { defaultProvider: 'anthropic', providers: {} };
     if (!cfgData.llm.providers) cfgData.llm.providers = {};
     if (!cfgData.pipeline) cfgData.pipeline = [];
+    if (!cfgData.sources) cfgData.sources = [];
     renderConfig();
   });
 }
@@ -891,6 +988,7 @@ function renderConfig() {
   renderCfgDefaultProvider();
   renderProviders();
   renderPipelineSteps();
+  renderSources();
   document.getElementById('cfg-safe-mode').checked = !!cfgData.safeMode;
 }
 
@@ -915,7 +1013,7 @@ function renderProviders() {
   el.innerHTML = names.map(function(name, idx) {
     var p = providers[name];
     var isOllama = p.type === 'ollama';
-    var typeOpts = ['anthropic','openai','ollama'].map(function(t) {
+    var typeOpts = ['anthropic','openai','gemini','ollama'].map(function(t) {
       return '<option value="' + t + '"' + (p.type === t ? ' selected' : '') + '>' + t + '</option>';
     }).join('');
     var credField = isOllama
@@ -957,7 +1055,7 @@ function renderPipelineSteps() {
   var el = document.getElementById('cfg-pipeline');
   var steps = cfgData.pipeline || [];
   var providerNames = Object.keys(cfgData.llm.providers || {});
-  var roles = ['pm','architect','developer','reviewer','qa'];
+  var roles = ['spec-reviewer','dev-checklist','design-advisor','code-impact-analyzer'];
   if (!steps.length) {
     el.innerHTML = '<div style="color:var(--dim);font-size:12px">스텝 없음</div>';
     return;
@@ -973,15 +1071,18 @@ function renderPipelineSteps() {
     var temp = step.temperature !== undefined ? parseFloat(step.temperature) : 0.5;
     var tokens = step.maxTokens || 4096;
     var tid = 'cfg-t-' + i;
-    var modeRow = step.role === 'developer'
-      ? '<div class="cfg-step-params" style="margin-top:4px">' +
-          '<span style="font-size:11px;color:var(--dim)">출력 모드</span>' +
-          '<select class="cfg-select step-mode" data-idx="' + i + '" style="font-size:11px;padding:2px 6px">' +
-            '<option value="code"' + ((!step.mode || step.mode === 'code') ? ' selected' : '') + '>code — 소스 파일만</option>' +
-            '<option value="full"' + (step.mode === 'full' ? ' selected' : '') + '>full — 소스 + 의존성 + 실행 스크립트</option>' +
-          '</select>' +
-        '</div>'
-      : '';
+    var sourceNames = (cfgData.sources || []).map(function(s) { return s.name; });
+    var stepSources = step.sources || [];
+    var sourcesRow = '';
+    if (step.role === 'code-impact-analyzer' && sourceNames.length > 0) {
+      var checks = sourceNames.map(function(sn) {
+        var chk = stepSources.indexOf(sn) >= 0 ? ' checked' : '';
+        return '<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text);cursor:pointer">' +
+          '<input type="checkbox" class="step-src-chk" data-idx="' + i + '" data-src="' + esc(sn) + '"' + chk + '>' + esc(sn) + '</label>';
+      }).join('');
+      sourcesRow = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px">' +
+        '<span style="font-size:11px;color:var(--dim)">소스</span>' + checks + '</div>';
+    }
     return '<div class="cfg-step">' +
       '<div class="cfg-step-ctrl">' +
         '<button class="btn btn-ghost btn-sm step-up" style="padding:2px 7px" data-idx="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
@@ -1001,7 +1102,7 @@ function renderPipelineSteps() {
           '<span style="font-size:11px;color:var(--dim);margin-left:8px">토큰</span>' +
           '<input class="cfg-input step-tokens" type="number" value="' + tokens + '" min="256" max="200000" step="256" style="width:80px" data-idx="' + i + '">' +
         '</div>' +
-        modeRow +
+        sourcesRow +
       '</div>' +
     '</div>';
   }).join('');
@@ -1030,11 +1131,17 @@ function renderPipelineSteps() {
   el.querySelectorAll('.step-tokens').forEach(function(inp) {
     inp.addEventListener('change', function() { cfgData.pipeline[parseInt(this.dataset.idx)].maxTokens = parseInt(this.value); });
   });
-  el.querySelectorAll('.step-mode').forEach(function(sel) {
-    sel.addEventListener('change', function() {
+  el.querySelectorAll('.step-src-chk').forEach(function(chk) {
+    chk.addEventListener('change', function() {
       var idx = parseInt(this.dataset.idx);
-      if (this.value === 'code') delete cfgData.pipeline[idx].mode;
-      else cfgData.pipeline[idx].mode = this.value;
+      var src = this.dataset.src;
+      var step = cfgData.pipeline[idx];
+      if (!step.sources) step.sources = [];
+      if (this.checked) {
+        if (step.sources.indexOf(src) < 0) step.sources.push(src);
+      } else {
+        step.sources = step.sources.filter(function(s) { return s !== src; });
+      }
     });
   });
 }
@@ -1076,7 +1183,7 @@ function updateProvider(name, key, value) {
 }
 
 function addPipelineStep() {
-  cfgData.pipeline.push({ role: 'developer', temperature: 0.3, maxTokens: 8192 });
+  cfgData.pipeline.push({ role: 'spec-reviewer', temperature: 0.3, maxTokens: 8192 });
   renderPipelineSteps();
 }
 
@@ -1089,6 +1196,68 @@ function movePipelineStep(i, dir) {
   var j = i + dir;
   if (j < 0 || j >= cfgData.pipeline.length) return;
   var tmp = cfgData.pipeline[i]; cfgData.pipeline[i] = cfgData.pipeline[j]; cfgData.pipeline[j] = tmp;
+  renderPipelineSteps();
+}
+
+// -------------------------------------------------
+// Sources form
+// -------------------------------------------------
+function renderSources() {
+  var el = document.getElementById('cfg-sources');
+  var sources = cfgData.sources || [];
+  if (!sources.length) {
+    el.innerHTML = '<div style="color:var(--dim);font-size:12px">소스 없음 — 로컬에 clone된 소스코드 경로를 추가하세요</div>';
+    return;
+  }
+  el.innerHTML = sources.map(function(src, i) {
+    var incl = (src.include || []).join(', ');
+    var excl = (src.exclude || []).join(', ');
+    return '<div class="cfg-provider" data-idx="' + i + '">' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+        '<input class="cfg-input src-name" style="font-weight:600;width:130px" value="' + esc(src.name || '') + '" placeholder="소스 이름" data-idx="' + i + '">' +
+        '<button class="btn btn-ghost btn-sm src-del" style="color:var(--err);margin-left:auto" data-idx="' + i + '">삭제</button>' +
+      '</div>' +
+      '<div class="cfg-field"><label>경로</label><input class="cfg-input cfg-input-wide src-path" value="' + esc(src.path || '') + '" placeholder="/path/to/cloned/repo" data-idx="' + i + '"></div>' +
+      '<div class="cfg-field"><label>include 패턴</label><input class="cfg-input cfg-input-wide src-include" value="' + esc(incl) + '" placeholder="src/**/*.ts, src/**/*.java (쉼표 구분)" data-idx="' + i + '"></div>' +
+      '<div class="cfg-field"><label>exclude 패턴</label><input class="cfg-input cfg-input-wide src-exclude" value="' + esc(excl) + '" placeholder="**/*.test.ts, dist/** (쉼표 구분)" data-idx="' + i + '"></div>' +
+    '</div>';
+  }).join('');
+
+  el.querySelectorAll('.src-del').forEach(function(btn) {
+    btn.addEventListener('click', function() { removeSource(parseInt(this.dataset.idx)); });
+  });
+  el.querySelectorAll('.src-name').forEach(function(inp) {
+    inp.addEventListener('change', function() { cfgData.sources[parseInt(this.dataset.idx)].name = this.value; renderPipelineSteps(); });
+  });
+  el.querySelectorAll('.src-path').forEach(function(inp) {
+    inp.addEventListener('change', function() { cfgData.sources[parseInt(this.dataset.idx)].path = this.value; });
+  });
+  el.querySelectorAll('.src-include').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      cfgData.sources[parseInt(this.dataset.idx)].include = this.value ? this.value.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : [];
+    });
+  });
+  el.querySelectorAll('.src-exclude').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      cfgData.sources[parseInt(this.dataset.idx)].exclude = this.value ? this.value.split(',').map(function(s) { return s.trim(); }).filter(Boolean) : [];
+    });
+  });
+}
+
+function addSource() {
+  if (!cfgData.sources) cfgData.sources = [];
+  cfgData.sources.push({ name: '', path: '', include: [], exclude: [] });
+  renderSources();
+}
+
+function removeSource(i) {
+  var removed = cfgData.sources.splice(i, 1)[0];
+  if (removed && removed.name) {
+    cfgData.pipeline.forEach(function(step) {
+      if (step.sources) step.sources = step.sources.filter(function(s) { return s !== removed.name; });
+    });
+  }
+  renderSources();
   renderPipelineSteps();
 }
 

@@ -2,100 +2,65 @@
 import { Command } from 'commander';
 import { commandInit } from './commands/init.js';
 import { commandPlan } from './commands/plan.js';
-import { commandRun } from './commands/run.js';
-import { commandReview } from './commands/review.js';
-import { commandApply } from './commands/apply.js';
 import { commandDashboard } from './commands/dashboard.js';
 import { printError } from './utils/display.js';
 
 const program = new Command();
 
 program
-  .name('mlc')
-  .description('My Little Company - AI-powered solo development studio')
-  .version('0.1.0');
+  .name('spex')
+  .description('SPEX - 11번가 기획서 기반 AI 협업 도구 (Spec Expert)')
+  .version('0.2.0');
 
-// ── mlc init <project-name> ──
+// ── spex init <project-name> ──
 program
   .command('init <project-name>')
-  .description('새 프로젝트를 초기화합니다')
-  .option('-i, --idea <idea>', '초기 아이디어 설명')
+  .description('새 프로젝트를 초기화합니다 (사용자 역할 선택)')
+  .option('-i, --idea <idea>', '프로젝트 설명')
+  .option('-r, --role <role>', '사용자 역할 (planner/developer/designer)')
   .action(async (projectName: string, options) => {
     await commandInit(projectName, options).catch(handleError);
   });
 
-// ── mlc plan "<idea>" ──
+// ── spex plan --file <spec> ──
 program
   .command('plan [idea]')
-  .description('파이프라인 전체를 실행합니다 (config의 pipeline 순서대로)')
+  .description('기획서를 분석합니다 (역할에 따라 검토/조언 제공)')
   .option('--apply', '확인 없이 바로 적용')
-  .option('--file <path>', '기존 문서를 로드하여 PM이 검수 모드로 동작 (콤마로 여러 파일 지정)')
+  .option('--file <path>', '기획서 파일 경로 (콤마로 여러 파일 지정)')
   .action(async (idea: string, options) => {
     await commandPlan(idea ?? '', options).catch(handleError);
   });
 
-// ── mlc run [step-id] ──
-program
-  .command('run [step-ref]')
-  .description('다음 pending 스텝 또는 지정한 스텝을 실행합니다')
-  .option('--all', '남은 모든 스텝 실행')
-  .option('--apply', '확인 없이 바로 적용')
-  .action(async (stepRef: string | undefined, options) => {
-    await commandRun(stepRef, options).catch(handleError);
-  });
-
-// ── mlc review ──
-program
-  .command('review')
-  .description('pipeline의 reviewer 스텝을 실행합니다')
-  .option('--apply', '리뷰 보고서를 바로 저장')
-  .action(async (options) => {
-    await commandReview(options).catch(handleError);
-  });
-
-// ── mlc apply ──
-program
-  .command('apply')
-  .description('대기 중인 변경사항을 적용합니다')
-  .action(async () => {
-    await commandApply().catch(handleError);
-  });
-
-// ── mlc dashboard ──
-program
-  .command('dashboard')
-  .description('웹 대시보드를 시작합니다')
-  .option('-p, --port <number>', '포트 번호 (기본값: 3000)', '3000')
-  .option('--no-open', '브라우저 자동 실행 안 함')
-  .action(async (options) => {
-    await commandDashboard(options).catch(handleError);
-  });
-
-// ── mlc status ──
+// ── spex status ──
 program
   .command('status')
-  .description('현재 파이프라인 상태를 표시합니다')
+  .description('현재 프로젝트 상태를 표시합니다')
   .action(async () => {
-    const { createLLMRouterFromConfig, Orchestrator } = await import('@mlc/core');
-    const { loadConfig, resolvePipeline } = await import('./utils/config.js');
+    const { createLLMRouterFromConfig, Orchestrator, UserRoleLabel } = await import('@mlc/core');
+    const { loadConfig, resolvePipeline, getPipelineForRole } = await import('./utils/config.js');
     const { printInfo, printStep, printError: pe, printSuccess: ps, printWarning: pw } = await import('./utils/display.js');
-    const { printTaskList } = await import('./utils/display.js');
+    const { printTodoList } = await import('./utils/display.js');
 
     const projectPath = process.cwd();
     const config = await loadConfig(projectPath);
-    const pipeline = resolvePipeline(config.pipeline ?? []);
 
     const router = createLLMRouterFromConfig(config.llm);
-    const orchestrator = new Orchestrator(router, { projectPath, pipeline });
+    const orchestrator = new Orchestrator(router, { projectPath });
 
     const state = await orchestrator.getState();
     if (!state) {
-      pe('초기화된 프로젝트가 없습니다. mlc init <project-name>을 실행하세요.');
+      pe('초기화된 프로젝트가 없습니다. spex init <project-name>을 실행하세요.');
       return;
     }
 
+    const userRole = state.userRole ?? 'planner';
+    const pipelineSteps = config.pipeline ?? getPipelineForRole(userRole);
+    const pipeline = resolvePipeline(pipelineSteps);
+
     printStep('STATUS', state.projectName);
-    printInfo(`아이디어: ${state.idea}`);
+    printInfo(`사용자 역할: ${UserRoleLabel[userRole]}`);
+    printInfo(`설명: ${state.idea || '(없음)'}`);
     printInfo(`완료된 스텝: ${state.completedStepIds.join(' → ') || '없음'}`);
 
     console.log('\n파이프라인:');
@@ -103,17 +68,16 @@ program
     for (let i = 0; i < pipeline.length; i++) {
       const step = pipeline[i];
       const done = completedSet.has(step.id);
-      const marker = done ? ps : pw;
       console.log(`  ${i + 1}. [${done ? '✓' : ' '}] ${step.id}  (${step.role}${step.provider ? ` · ${step.provider}` : ''})`);
     }
 
-    const tasks = await orchestrator.getTasks();
-    if (tasks.length > 0) {
-      printTaskList(tasks);
+    const todoItems = await orchestrator.getTodoItems();
+    if (todoItems.length > 0) {
+      printTodoList(todoItems);
     }
   });
 
-// ── mlc providers ──
+// ── spex providers ──
 program
   .command('providers')
   .description('사용 가능한 LLM 프로바이더를 표시합니다')
@@ -138,6 +102,16 @@ program
     }
 
     printInfo(`\n기본 프로바이더: ${config.llm.defaultProvider}`);
+  });
+
+// ── spex dashboard ──
+program
+  .command('dashboard')
+  .description('웹 대시보드를 시작합니다')
+  .option('-p, --port <number>', '포트 번호 (기본값: 3000)', '3000')
+  .option('--no-open', '브라우저 자동 실행 안 함')
+  .action(async (options) => {
+    await commandDashboard(options).catch(handleError);
   });
 
 program.parse(process.argv);

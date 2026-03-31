@@ -28,7 +28,7 @@ export class GitAdapter {
     const { default: fs } = await import('fs/promises');
     await fs.writeFile(
       path.join(this.projectPath, '.gitignore'),
-      ['.env', '.env.*', 'node_modules/', 'dist/', '.mlc/cache/'].join('\n'),
+      ['.env', '.env.*', 'node_modules/', 'dist/', '.spex/cache/'].join('\n'),
       'utf-8'
     );
   }
@@ -36,7 +36,7 @@ export class GitAdapter {
   async createBranch(branchName: string): Promise<string> {
     const sanitized = branchName.replace(/[^a-zA-Z0-9-_/]/g, '-').toLowerCase();
     const timestamp = Date.now();
-    const name = `mlc/${sanitized}-${timestamp}`;
+    const name = `spex/${sanitized}-${timestamp}`;
 
     await this.git.checkoutLocalBranch(name);
     return name;
